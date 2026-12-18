@@ -1,0 +1,295 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  AGENT
+}
+
+enum Plan {
+  FREE
+  STARTER
+  GROWTH
+  PRO
+}
+
+enum SubStatus {
+  NONE
+  PENDING
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum Channel {
+  WEB
+  WHATSAPP
+  MESSENGER
+  TIKTOK
+  PHONE
+}
+
+enum ConvStatus {
+  OPEN
+  SOLVED
+}
+
+enum SenderType {
+  VISITOR
+  AGENT
+  BOT
+  AI
+  SYSTEM
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  avatarColor  String       @default("#0F766E")
+  avatar       Bytes?
+  avatarType   String?
+  avatarAt     DateTime?
+  isSuperAdmin Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+  devices      Device[]
+  messages     Message[]
+}
+
+model Workspace {
+  id            String               @id @default(cuid())
+  name          String
+  publicKey     String               @unique
+  websiteUrl    String?
+  createdAt     DateTime             @default(now())
+  plan          Plan                 @default(FREE)
+  subStatus     SubStatus            @default(NONE)
+  paypalSubId   String?              @unique
+  periodStart   DateTime             @default(now())
+  convUsed      Int                  @default(0)
+  aiUsed        Int                  @default(0)
+  voiceSecondsUsed Int               @default(0)
+  voice         Json                 @default("{}")
+  calls         Call[]
+  widget        Json                 @default("{}")
+  ai            Json                 @default("{}")
+  channels      Json                 @default("{}")
+  installedAt   DateTime?
+  suspended     Boolean              @default(false)
+  payments      Payment[]
+  members       Membership[]
+  visitors      Visitor[]
+  conversations Conversation[]
+  automations   Automation[]
+  knowledge     KnowledgeItem[]
+  unanswered    UnansweredQuestion[]
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        Role      @default(AGENT)
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+model Device {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Visitor {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  clientId      String
+  name          String?
+  email         String?
+  phone         String?
+  externalId    String?
+  channel       Channel        @default(WEB)
+  country       String?
+  city          String?
+  ip            String?
+  browser       String?
+  os            String?
+  device        String?
+  language      String?
+  referrer      String?
+  firstSeenAt   DateTime       @default(now())
+  lastSeenAt    DateTime       @default(now())
+  visits        Int            @default(1)
+  verifiedAt    DateTime? // first human action (mouse, touch, key, message). Bots never get one.
+  notes         String?
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pageViews     PageView[]
+  conversations Conversation[]
+
+  @@unique([workspaceId, clientId])
+  @@index([workspaceId, lastSeenAt])
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  visitorId String
+  url       String
+  title     String?
+  createdAt DateTime @default(now())
+  visitor   Visitor  @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+
+  @@index([visitorId, createdAt])
+}
+
+model Conversation {
+  id            String     @id @default(cuid())
+  workspaceId   String
+  visitorId     String
+  channel       Channel    @default(WEB)
+  status        ConvStatus @default(OPEN)
+  assigneeId    String?
+  aiActive      Boolean    @default(true)
+  unread        Int        @default(0)
+  lastMessage   String?
+  lastMessageAt DateTime   @default(now())
+  createdAt     DateTime   @default(now())
+  workspace     Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  visitor       Visitor    @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  messages      Message[]
+  calls         Call[]
+
+  @@index([workspaceId, status, lastMessageAt])
+}
+
+/// One phone call handled by Amah Voice (Twilio Conversation Relay + Claude).
+model Call {
+  id             String        @id @default(cuid())
+  workspaceId    String
+  conversationId String?
+  callSid        String        @unique
+  direction      String // inbound | outbound
+  fromNumber     String
+  toNumber       String
+  status         String        @default("in-progress") // in-progress | completed | transferred | voicemail | failed
+  language       String?
+  outcome        String? // short label: answered, booked, order, message, transferred, ...
+  summary        String?
+  recordingUrl   String?
+  durationSec    Int           @default(0)
+  startedAt      DateTime      @default(now())
+  endedAt        DateTime?
+  workspace      Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, startedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderType     SenderType
+  userId         String?
+  body           String
+  externalId     String?
+  createdAt      DateTime     @default(now())
+  seenAt         DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+}
+
+model Automation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  enabled     Boolean   @default(true)
+  trigger     Json
+  message     String
+  fired       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model KnowledgeItem {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  content     String
+  source      String    @default("manual")
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+enum QuestionStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+/// Questions the AI agent couldn't answer from the knowledge base, grouped by wording.
+model UnansweredQuestion {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  question       String
+  normalized     String
+  count          Int            @default(1)
+  conversationId String?
+  status         QuestionStatus @default(OPEN)
+  lastAskedAt    DateTime       @default(now())
+  createdAt      DateTime       @default(now())
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, normalized])
+  @@index([workspaceId, status, lastAskedAt])
+}
+
+/// PayPal payments received (from webhooks), for the platform admin's sales view.
+model Payment {
+  id          String     @id @default(cuid())
+  workspaceId String?
+  paypalSubId String?
+  paypalTxnId String     @unique
+  amount      Float
+  currency    String
+  status      String
+  createdAt   DateTime   @default(now())
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+/// Platform configuration editable from /adminpanel. Secret values are encrypted at rest.
+model PlatformSetting {
+  key       String   @id
+  value     String
+  secret    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+/// Every action taken in the platform admin panel.
+model AdminAudit {
+  id        String   @id @default(cuid())
+  userId    String
+  userEmail String
+  action    String
+  target    String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

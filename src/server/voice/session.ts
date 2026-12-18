@@ -1,0 +1,344 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import type { WebSocket } from "ws";
+import type { Conversation, KnowledgeItem, Visitor, Workspace } from "@prisma/client";
+import { db } from "@/lib/db";
+import { voiceSettings, type VoiceSettings } from "@/lib/voice-settings";
+import { anthropic, businessContext, type AiSettings } from "@/server/ai";
+import { setting } from "@/server/config";
+import { channelVisitor, convDto, displayName, emitAgents, hub, msgDto } from "@/server/hub";
+import { pushToWorkspace } from "@/server/push";
+import { VOICE_TOOLS, runTool, type ToolContext } from "./tools";
+import { languageLabel } from "./twiml";
+import { finishCall } from "./summary";
+
+type Ws = Workspace & { knowledge: KnowledgeItem[] };
+
+/** Live calls by conversation id: lets the inbox speak to a caller and show who's on the phone. */
+const g = globalThis as unknown as { __voiceSessions?: Map<string, VoiceSession> };
+export const voiceSessions: Map<string, VoiceSession> = (g.__voiceSessions ??= new Map());
+
+interface Turn {
+  cancelled: boolean;
+  stream: { abort(): void } | null;
+  spoken: string;
+}
+
+/**
+ * One phone call: Twilio Conversation Relay <-> Claude.
+ * Caller speech arrives as text; Claude's reply streams back token by token so the caller
+ * hears the first words while the rest is still being written. Barge-in cancels the reply.
+ */
+export class VoiceSession {
+  ws: WebSocket;
+  workspace!: Ws;
+  settings!: VoiceSettings;
+  callSid = "";
+  from = "";
+  to = "";
+  direction: "inbound" | "outbound" = "inbound";
+  conversation!: Conversation;
+  visitor!: Visitor;
+  lang = "en-US";
+  history: Anthropic.MessageParam[] = [];
+  turn: Turn | null = null;
+  ending = false;
+  outcome: string | null = null;
+  startedAt = Date.now();
+  private pending: Promise<void> = Promise.resolve();
+  private maxTimer?: NodeJS.Timeout;
+
+  constructor(ws: WebSocket, private params: Record<string, string>) {
+    this.ws = ws;
+  }
+
+  send(msg: Record<string, unknown>) {
+    if (this.ws.readyState === this.ws.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  /** Messages are handled one after another so a prompt never races the setup. */
+  handle(raw: string) {
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    // Interrupts must act immediately, not wait in the queue.
+    if (msg.type === "interrupt") return this.onInterrupt(String(msg.utteranceUntilInterrupt ?? ""));
+    this.pending = this.pending.then(() => this.dispatch(msg)).catch((e) => console.error("[voice]", e));
+  }
+
+  private async dispatch(msg: Record<string, unknown>) {
+    switch (msg.type) {
+      case "setup":
+        return this.onSetup(msg);
+      case "prompt":
+        if (msg.last === false) return;
+        return this.onPrompt(String(msg.voicePrompt ?? ""), String(msg.lang ?? ""));
+      case "dtmf":
+        return this.onPrompt(`(The caller pressed ${msg.digit} on the keypad.)`, "");
+      case "error":
+        console.warn("[voice] relay error", msg.description);
+        return;
+    }
+  }
+
+  private async onSetup(msg: Record<string, unknown>) {
+    this.callSid = String(msg.callSid ?? "");
+    this.from = String(msg.from ?? "");
+    this.to = String(msg.to ?? "");
+    this.direction = msg.direction === "outbound-api" || msg.direction === "outbound" ? "outbound" : "inbound";
+    const ws = await db.workspace.findUnique({
+      where: { id: this.params.w },
+      include: { knowledge: { orderBy: { createdAt: "asc" }, take: 60 } },
+    });
+    if (!ws) return this.hangup("Workspace not found");
+    this.workspace = ws;
+    this.settings = voiceSettings(ws.voice);
+    this.lang = this.settings.languages[0];
+    const caller = this.direction === "outbound" ? this.to : this.from;
+
+    // A call started from the website's "Call me" button belongs to that web visitor,
+    // so the agent knows which page they're on. Otherwise, the caller's number is the contact.
+    let visitor = this.params.v ? await db.visitor.findFirst({ where: { id: this.params.v, workspaceId: ws.id } }) : null;
+    visitor ??= await channelVisitor(ws, "PHONE", caller.replace(/\D/g, ""), { phone: caller });
+    if (!visitor.phone) visitor = await db.visitor.update({ where: { id: visitor.id }, data: { phone: caller } });
+    this.visitor = visitor;
+
+    this.conversation =
+      (this.params.conv && (await db.conversation.findFirst({ where: { id: this.params.conv, workspaceId: ws.id } }))) ||
+      (await db.conversation.create({ data: { workspaceId: ws.id, visitorId: visitor.id, channel: "PHONE", unread: 1 } }));
+    voiceSessions.set(this.conversation.id, this);
+
+    await db.call.upsert({
+      where: { callSid: this.callSid },
+      create: {
+        workspaceId: ws.id,
+        conversationId: this.conversation.id,
+        callSid: this.callSid,
+        direction: this.direction,
+        fromNumber: this.from,
+        toNumber: this.to,
+        language: this.lang,
+      },
+      update: { conversationId: this.conversation.id },
+    });
+
+    const who = displayName(visitor);
+    await this.note(this.direction === "outbound" ? `📞 Calling ${who} (${caller}) — requested from the website` : `📞 Incoming call from ${who} (${caller})`);
+    emitAgents(ws.id, "call:started", { conversationId: this.conversation.id, from: caller, name: who });
+    void pushToWorkspace(ws.id, {
+      title: `📞 ${ws.name}: call ${this.direction === "outbound" ? "to" : "from"} ${who}`,
+      body: "Amah Voice is answering. Tap to follow the call live.",
+      data: { type: "conversation", conversationId: this.conversation.id },
+    });
+
+    // The welcome greeting was played by Twilio; keep it in the AI's memory and the inbox.
+    const greeting = this.params.greet ?? "";
+    if (greeting) this.history.push({ role: "user", content: "(call connected)" }, { role: "assistant", content: greeting });
+
+    this.maxTimer = setTimeout(() => void this.wrapUpForTime(), this.settings.maxCallMinutes * 60_000);
+  }
+
+  private system(): Anthropic.TextBlockParam[] {
+    const ws = this.workspace;
+    const ai = (ws.ai ?? {}) as AiSettings;
+    const s = this.settings;
+    const live = hub.live.get(ws.id)?.get(this.visitor.id);
+    const languages = s.languages.map(languageLabel).join(", ");
+    const stable = [
+      `You are ${s.agentName}, the phone receptionist for ${ws.name}${ws.websiteUrl ? ` (${ws.websiteUrl})` : ""}. You are speaking on a live phone call.`,
+      "# How to speak",
+      "- Your words are converted to speech. Never use markdown, lists, emojis, URLs read letter by letter, or symbols. Write numbers and prices the way people say them.",
+      "- Keep each reply to one to three short sentences, then stop and let the caller talk. Ask one question at a time.",
+      "- Sound warm and natural, like a helpful person at the front desk. Use the caller's name once you know it.",
+      "- Repeat back important details (names, phone numbers, dates, times, quantities) to confirm them.",
+      `- You speak ${languages}. Always answer in the caller's language. Start in ${languageLabel(s.languages[0])}.`,
+      "- If you didn't understand, say so briefly and ask them to repeat.",
+      "# What you can do",
+      "- Answer only from the business knowledge below. Never invent prices, availability, policies or promises. If you don't know, offer to take a message or transfer the caller.",
+      "- Use create_request to record any order, booking, quote request or callback request once you've confirmed the details with the caller.",
+      s.transferTo
+        ? "- Use transfer_to_human when the caller asks for a person, is upset, or needs something you can't do. Tell them you're connecting them first."
+        : "- Nobody can take live calls right now. When the caller needs a person, use take_message and promise a call back.",
+      s.whatsappFollowup
+        ? "- Use send_whatsapp to text the caller a recap, a link or details they'd want in writing. Ask first: 'Can I send that to you on WhatsApp?'"
+        : "",
+      "- Use end_call after the caller says goodbye or clearly has nothing else. Say a short goodbye first.",
+      s.instructions.trim() ? `# Rules from the business owner (phone)\n${s.instructions.trim()}` : "",
+      businessContext(ws, ai),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const caller = [
+      `# This call`,
+      `Direction: ${this.direction === "outbound" ? "you are calling the customer back because they asked for a call on the website" : "the customer called the business"}.`,
+      `Caller number: ${this.direction === "outbound" ? this.to : this.from}.`,
+      this.visitor.name ? `Known name: ${this.visitor.name}.` : "Name not known yet: ask for it naturally when useful.",
+      this.visitor.email ? `Known email: ${this.visitor.email}.` : "",
+      live ? `Right now they are on the website, viewing: "${live.title || live.url}" (${live.url}). Use this to help them.` : "",
+      `Local time for the business: ${new Date().toUTCString()}.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    // The business part is cached across turns and calls; the per-call part isn't.
+    return [
+      { type: "text", text: stable, cache_control: { type: "ephemeral" } },
+      { type: "text", text: caller },
+    ];
+  }
+
+  private async onPrompt(text: string, lang: string) {
+    if (!text.trim() || this.ending || !this.conversation) return;
+    // Twilio reports the detected language as a short tag ("en", "fr"); keep the configured code for records.
+    if (lang && lang !== "multi") this.lang = this.settings.languages.find((l) => l.toLowerCase().startsWith(lang.toLowerCase().slice(0, 2))) ?? lang;
+    this.cancelTurn();
+    await this.save("VISITOR", text);
+    this.history.push({ role: "user", content: text });
+    await this.respond();
+  }
+
+  /** Streams Claude's reply to the caller, running tools until the reply is complete. */
+  private async respond() {
+    const api = anthropic();
+    if (!api) {
+      this.speak("I'm sorry, our assistant is unavailable right now. Please call back a little later.", true);
+      return this.endSoon({ action: "hangup" });
+    }
+    const turn: Turn = { cancelled: false, stream: null, spoken: "" };
+    this.turn = turn;
+    const ctx: ToolContext = { session: this };
+
+    for (let step = 0; step < 4 && !turn.cancelled; step++) {
+      const stream = api.messages.stream({
+        model: setting("AI_MODEL") || "claude-haiku-5-5",
+        max_tokens: 600,
+        system: this.system(),
+        tools: VOICE_TOOLS(this.settings),
+        messages: this.history,
+        thinking: { type: "disabled" },
+        output_config: { effort: "low" },
+      });
+      turn.stream = stream;
+      let first = true;
+      let stepText = "";
+      stream.on("text", (delta) => {
+        if (turn.cancelled || !delta) return;
+        // The first token fixes the spoken language for the whole reply.
+        // The session decides the spoken language (fixed, or "multi" auto-detection): no per-token lang.
+        this.send({ type: "text", token: delta, last: false });
+        first = false;
+        stepText += delta;
+        turn.spoken += delta;
+      });
+
+      let message: Anthropic.Message;
+      try {
+        message = await stream.finalMessage();
+      } catch (e) {
+        if (turn.cancelled) return;
+        console.error("[voice] model error", e instanceof Error ? e.message : e);
+        this.speak("Sorry, I lost my train of thought. Could you say that again?", true);
+        return;
+      }
+      if (turn.cancelled) return;
+
+      if (stepText) this.send({ type: "text", token: "", last: true });
+      this.history.push({ role: "assistant", content: message.content });
+      const uses = message.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+      if (message.stop_reason !== "tool_use" || !uses.length) break;
+
+      const results: Anthropic.ToolResultBlockParam[] = [];
+      for (const u of uses) results.push(await runTool(ctx, u));
+      this.history.push({ role: "user", content: results });
+      if (this.ending) break;
+    }
+
+    if (turn.spoken.trim()) await this.save("AI", turn.spoken.trim());
+    if (this.turn === turn) this.turn = null;
+  }
+
+  private cancelTurn() {
+    const t = this.turn;
+    if (!t) return;
+    t.cancelled = true;
+    t.stream?.abort();
+    this.turn = null;
+  }
+
+  /** Barge-in: the caller spoke over the agent. Keep only what they actually heard. */
+  private onInterrupt(heard: string) {
+    const t = this.turn;
+    this.cancelTurn();
+    const last = this.history[this.history.length - 1];
+    if (last?.role === "assistant" && heard) {
+      this.history[this.history.length - 1] = { role: "assistant", content: `${heard}…` };
+    }
+    if (t?.spoken.trim()) void this.save("AI", `${heard || t.spoken.trim()}… (interrupted)`);
+  }
+
+  /** Speaks a complete sentence (used for fixed messages and for human agents typing in the inbox). */
+  speak(text: string, interruptible = true) {
+    this.send({ type: "text", token: text, last: true, interruptible });
+  }
+
+  /** A human agent typed in the inbox during the call: the caller hears it right away. */
+  async agentSays(text: string) {
+    this.cancelTurn();
+    this.speak(text);
+    this.history.push({ role: "user", content: "(A human from the team just spoke to the caller.)" }, { role: "assistant", content: text });
+  }
+
+  /** Ends the AI part of the call after the last words are spoken; /api/voice/action takes over. */
+  endSoon(handoff: Record<string, unknown>, afterText = "") {
+    if (this.ending) return;
+    this.ending = true;
+    const wait = Math.min(9000, 900 + afterText.split(/\s+/).length * 330);
+    setTimeout(() => this.send({ type: "end", handoffData: JSON.stringify(handoff) }), wait);
+  }
+
+  hangup(reason: string) {
+    this.send({ type: "end", handoffData: JSON.stringify({ action: "hangup", reason }) });
+  }
+
+  private async wrapUpForTime() {
+    if (this.ending) return;
+    this.cancelTurn();
+    const text = "We're almost out of time for this call. I'll send a summary to the team so they can follow up. Thank you for calling, goodbye!";
+    this.speak(text, false);
+    await this.save("AI", text);
+    this.endSoon({ action: "hangup", reason: "time limit" }, text);
+  }
+
+  /** Saves a line of the call to the inbox conversation and streams it to agents live. */
+  async save(senderType: "VISITOR" | "AI" | "SYSTEM", body: string) {
+    if (!this.conversation) return;
+    const msg = await db.message.create({ data: { conversationId: this.conversation.id, senderType, body: body.slice(0, 4000) } });
+    const conv = await db.conversation.update({
+      where: { id: this.conversation.id },
+      data: {
+        lastMessage: body.slice(0, 200),
+        lastMessageAt: new Date(),
+        status: "OPEN",
+        ...(senderType === "VISITOR" ? { unread: { increment: 1 } } : {}),
+      },
+      include: { visitor: true },
+    });
+    emitAgents(this.workspace.id, "message:new", msgDto(msg));
+    emitAgents(this.workspace.id, "conversation:update", convDto(conv));
+  }
+
+  note(text: string) {
+    return this.save("SYSTEM", text);
+  }
+
+  /** WebSocket closed: the call is over (or handed to a person). */
+  async close() {
+    clearTimeout(this.maxTimer);
+    this.cancelTurn();
+    if (!this.conversation) return;
+    if (voiceSessions.get(this.conversation.id) === this) voiceSessions.delete(this.conversation.id);
+    emitAgents(this.workspace.id, "call:ended", { conversationId: this.conversation.id });
+    await finishCall(this).catch((e) => console.error("[voice] finish", e));
+  }
+}
