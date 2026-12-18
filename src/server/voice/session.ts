@@ -44,6 +44,8 @@ export class VoiceSession {
   turn: Turn | null = null;
   ending = false;
   outcome: string | null = null;
+  /** The payment link created on this call, so WhatsApp messages can always carry it. */
+  paymentLink: { number: number; url: string; title: string; total: string } | null = null;
   startedAt = Date.now();
   private pending: Promise<void> = Promise.resolve();
   private maxTimer?: NodeJS.Timeout;

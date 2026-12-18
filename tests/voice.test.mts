@@ -2,7 +2,7 @@
 process.env.JWT_SECRET ||= "unit-test";
 const { signRelay, verifyRelay, relayTwiml } = await import("../src/server/voice/twiml.ts");
 const { voiceSettings, DEFAULT_VOICE } = await import("../src/lib/voice-settings.ts");
-const { VOICE_TOOLS, sameSite } = await import("../src/server/voice/tools.ts");
+const { VOICE_TOOLS, sameSite, withPaymentLink } = await import("../src/server/voice/tools.ts");
 
 let fail = 0;
 const ok = (name: string, cond: boolean) => (cond ? console.log("✓", name) : (fail++, console.log("✗", name)));
@@ -44,5 +44,12 @@ ok("show_on_screen only when the caller is on the website", !t({ onWebsite: fals
 ok("create_payment_link only with a payment account", !t({ onWebsite: true, payments: false }).includes("create_payment_link") && t({ onWebsite: false, payments: true }).includes("create_payment_link"));
 ok("card buttons: same site and subdomains allowed", sameSite("https://petiht.com/packages", "https://petiht.com") && sameSite("https://web.petiht.com/", "petiht.com"));
 ok("card buttons: other sites and http refused", !sameSite("https://evil.example/pay", "https://petiht.com") && !sameSite("http://petiht.com/", "https://petiht.com") && !sameSite("https://petiht.com.evil.io/", "https://petiht.com"));
+const L = { number: 7, url: "https://live.amah.ai/pay/abc123", total: "$25.00" };
+ok("WhatsApp about paying gets the link added", withPaymentLink("Here is your payment link for the Plus pack.", L).includes(L.url));
+ok("French payment message gets the link too", withPaymentLink("Voici votre lien de paiement.", L).includes(L.url));
+ok("link not added twice", withPaymentLink(`Pay here: ${L.url}`, L).split(L.url).length === 2);
+ok("unrelated recap left alone", withPaymentLink("Our address is 12 Rue Capois.", L) === "Our address is 12 Rue Capois.");
+ok("include_payment_link forces it", withPaymentLink("Thanks Sebastian!", L, true).includes(L.url));
+ok("no link created: message unchanged", withPaymentLink("Here is your payment link.", null) === "Here is your payment link.");
 console.log(fail ? `${fail} failed` : "all passed");
 process.exit(fail ? 1 : 0);

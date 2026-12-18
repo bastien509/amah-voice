@@ -131,7 +131,10 @@ export function VOICE_TOOLS(s: VoiceSettings, o: ToolOptions = { onWebsite: fals
         "Text the caller on WhatsApp during the call: a recap, an address, a link, an order summary. Only after the caller agreed. Keep it short and useful.",
       input_schema: {
         type: "object",
-        properties: { message: { type: "string", description: "The WhatsApp message. Plain text, links allowed." } },
+        properties: {
+          message: { type: "string", description: "The WhatsApp message. Plain text, links allowed." },
+          include_payment_link: { type: "boolean", description: "Add the payment link created on this call to the message. Use it whenever the message is about paying." },
+        },
         required: ["message"],
       },
     });
@@ -153,7 +156,7 @@ const TakeMessage = z.object({
 });
 const SaveContact = z.object({ name: z.string().max(120).optional(), email: z.string().email().max(200).optional() });
 const Transfer = z.object({ reason: z.string().max(300).optional(), summary: z.string().min(1).max(400) });
-const SendWa = z.object({ message: z.string().min(1).max(1200) });
+const SendWa = z.object({ message: z.string().min(1).max(1200), include_payment_link: z.boolean().optional() });
 const EndCall = z.object({ reason: z.string().max(200).optional() });
 const ShowCard = z.object({
   title: z.string().min(1).max(80),
@@ -232,8 +235,11 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
       case "send_whatsapp": {
         const p = SendWa.safeParse(use.input);
         if (!p.success) return err(use.id, "The message was empty.");
-        const r = await sendWhatsAppToCaller(session, p.data.message);
-        return r.ok ? ok(use.id, "Sent on WhatsApp. Tell the caller it's on its way.") : err(use.id, r.reason);
+        const message = withPaymentLink(p.data.message, session.paymentLink, p.data.include_payment_link);
+        const r = await sendWhatsAppToCaller(session, message);
+        return r.ok
+          ? ok(use.id, `Sent on WhatsApp${message !== p.data.message ? " with the payment link" : ""}. Tell the caller it's on its way.`)
+          : err(use.id, r.reason);
       }
       case "show_on_screen": {
         const p = ShowCard.safeParse(use.input);
@@ -267,6 +273,7 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
           createdBy: "voice",
         });
         session.outcome = "order";
+        session.paymentLink = { number: link.number, url: link.url, title: p.data.title, total: money(link.amount, link.currency) };
         const onScreen = session.isOnWebsite();
         let wa = "";
         if (p.data.send_on_whatsapp && session.settings.whatsappFollowup) {
@@ -275,7 +282,7 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
         }
         return ok(
           use.id,
-          `Payment link created: invoice #${link.number}, total ${money(link.amount, link.currency)}.${onScreen ? " A 'Pay now' card is on their screen in the chat window." : ""}${wa} Tell the caller where to find it. You'll be told when the payment arrives.`,
+          `Payment link created: invoice #${link.number}, total ${money(link.amount, link.currency)}.${onScreen ? " A 'Pay now' card is on their screen in the chat window." : ""}${wa} Link (for WhatsApp only, never read it out loud): ${link.url}. Tell the caller where to find it. If they want it on WhatsApp later, use send_whatsapp with include_payment_link. You'll be told when the payment arrives.`,
         );
       }
       case "end_call": {
@@ -292,6 +299,19 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
 }
 
 const s = (session: VoiceSession) => session.workspace.websiteUrl ?? "";
+
+const PAY_WORDS = /\b(pay|paid|payment|invoice|checkout|link|pa[yi]er|paiement|facture|lien|pago|pagar|factura|enlace|pagamento|fatura)\b/i;
+
+/**
+ * A WhatsApp message about paying must carry the real link: the model sometimes writes
+ * "here is your payment link" without it. Adds it when asked, or when the message talks
+ * about paying and doesn't already contain it.
+ */
+export function withPaymentLink(message: string, link: { number: number; url: string; total: string } | null, include?: boolean) {
+  if (!link || message.includes(link.url)) return message;
+  if (!include && !PAY_WORDS.test(message) && !message.includes(`#${link.number}`)) return message;
+  return `${message.trimEnd()}\n\nPay securely (invoice #${link.number}, ${link.total}): ${link.url}`;
+}
 
 /** Card buttons may only open the business's own website (or its subdomains). */
 export function sameSite(url: string, website: string) {
