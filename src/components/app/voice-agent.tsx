@@ -302,6 +302,33 @@ export function VoiceAgentSection() {
                 <Switch checked={s.callMe} disabled={!owner} onCheckedChange={(v) => setS({ ...s, callMe: v })} />
               </label>
               <label className="flex items-center justify-between gap-3 text-sm">
+                <span>
+                  Let the agent create payment links
+                  <span className="block text-xs text-muted-foreground">
+                    Invoice + PayPal &ldquo;Pay now&rdquo;, shown on the caller&apos;s screen. Connect a payment account in{" "}
+                    <a href="#payments" className="text-primary underline">
+                      Payments
+                    </a>
+                    .
+                  </span>
+                </span>
+                <Switch checked={s.paymentLinks} disabled={!owner} onCheckedChange={(v) => setS({ ...s, paymentLinks: v })} />
+              </label>
+              {s.paymentLinks && (
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  Highest amount per payment link (USD)
+                  <Input
+                    type="number"
+                    min={1}
+                    value={s.maxPaymentAmount}
+                    onChange={(e) => setS({ ...s, maxPaymentAmount: Math.max(1, Number(e.target.value) || 500) })}
+                    className="w-28"
+                    disabled={!owner}
+                    aria-label="Highest amount per payment link"
+                  />
+                </label>
+              )}
+              <label className="flex items-center justify-between gap-3 text-sm">
                 Longest call (minutes)
                 <Input
                   type="number"

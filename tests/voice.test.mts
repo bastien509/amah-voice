@@ -2,7 +2,7 @@
 process.env.JWT_SECRET ||= "unit-test";
 const { signRelay, verifyRelay, relayTwiml } = await import("../src/server/voice/twiml.ts");
 const { voiceSettings, DEFAULT_VOICE } = await import("../src/lib/voice-settings.ts");
-const { VOICE_TOOLS } = await import("../src/server/voice/tools.ts");
+const { VOICE_TOOLS, sameSite } = await import("../src/server/voice/tools.ts");
 
 let fail = 0;
 const ok = (name: string, cond: boolean) => (cond ? console.log("✓", name) : (fail++, console.log("✗", name)));
@@ -39,5 +39,10 @@ const legacy = voiceSettings({ number: "+17655178538", enabled: true });
 ok("older setups without provider stay on Amah Live numbers", legacy.provider === "amah");
 ok("new setups default to the seller's own Twilio", voiceSettings({}).provider === "own");
 ok("stored token is stripped from settings", !("authTokenEnc" in voiceSettings({ provider: "own", accountSid: "AC1", authTokenEnc: "v1:secret" })));
+const t = (o: object) => VOICE_TOOLS(voiceSettings({}), o as never).map((x) => x.name);
+ok("show_on_screen only when the caller is on the website", !t({ onWebsite: false, payments: false }).includes("show_on_screen") && t({ onWebsite: true, payments: false }).includes("show_on_screen"));
+ok("create_payment_link only with a payment account", !t({ onWebsite: true, payments: false }).includes("create_payment_link") && t({ onWebsite: false, payments: true }).includes("create_payment_link"));
+ok("card buttons: same site and subdomains allowed", sameSite("https://petiht.com/packages", "https://petiht.com") && sameSite("https://web.petiht.com/", "petiht.com"));
+ok("card buttons: other sites and http refused", !sameSite("https://evil.example/pay", "https://petiht.com") && !sameSite("http://petiht.com/", "https://petiht.com") && !sameSite("https://petiht.com.evil.io/", "https://petiht.com"));
 console.log(fail ? `${fail} failed` : "all passed");
 process.exit(fail ? 1 : 0);

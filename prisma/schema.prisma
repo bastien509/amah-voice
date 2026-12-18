@@ -78,7 +78,10 @@ model Workspace {
   aiUsed        Int                  @default(0)
   voiceSecondsUsed Int               @default(0)
   voice         Json                 @default("{}")
+  /// Seller's own payment account for payment links (PayPal), secret encrypted.
+  paymentsConfig Json                @default("{}")
   calls         Call[]
+  paymentLinks  PaymentLink[]
   widget        Json                 @default("{}")
   ai            Json                 @default("{}")
   channels      Json                 @default("{}")
@@ -171,8 +174,36 @@ model Conversation {
   visitor       Visitor    @relation(fields: [visitorId], references: [id], onDelete: Cascade)
   messages      Message[]
   calls         Call[]
+  paymentLinks  PaymentLink[]
 
   @@index([workspaceId, status, lastMessageAt])
+}
+
+/// A payment request (invoice + checkout) created by the voice agent or the team, paid through the seller's PayPal.
+model PaymentLink {
+  id              String        @id @default(cuid())
+  number          Int           @default(autoincrement())
+  workspaceId     String
+  conversationId  String?
+  cardMessageId   String?
+  title           String
+  items           Json // [{ name, quantity, unitPrice }]
+  amount          Float
+  currency        String        @default("USD")
+  note            String?
+  status          String        @default("open") // open | paid | canceled
+  provider        String        @default("paypal")
+  providerOrderId String?
+  captureId       String?
+  payerEmail      String?
+  payerName       String?
+  createdBy       String        @default("voice") // voice | agent
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  workspace       Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversation    Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
 }
 
 /// One phone call handled by Amah Voice (Twilio Conversation Relay + Claude).
@@ -205,6 +236,8 @@ model Message {
   userId         String?
   body           String
   externalId     String?
+  /// Rich card shown in the chat widget (product, plan, payment link…).
+  card           Json?
   createdAt      DateTime     @default(now())
   seenAt         DateTime?
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

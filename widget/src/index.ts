@@ -7,11 +7,21 @@ import { css } from "./styles";
 // ---------------------------------------------------------------------------
 
 type Sender = "VISITOR" | "AGENT" | "BOT" | "AI" | "SYSTEM";
+interface Card {
+  kind: "payment" | "info";
+  title: string;
+  subtitle?: string;
+  lines?: { label: string; value: string }[];
+  price?: string;
+  button?: { label: string; url: string };
+  status?: "open" | "paid";
+}
 interface Msg {
   id: string;
   senderType: Sender;
   author: string | null;
   body: string;
+  card?: Card | null;
   createdAt: string;
 }
 interface Trigger {
@@ -390,9 +400,13 @@ const PHONE_ICON = (s: number) =>
   function bubble(m: Msg) {
     const mine = m.senderType === "VISITOR";
     const row = el("div", `row ${mine ? "me" : "them"}`);
-    const b = el("div", "bubble");
-    linkify(b, m.body);
-    row.append(b);
+    if (m.card) {
+      row.append(cardView(m.card));
+    } else {
+      const b = el("div", "bubble");
+      linkify(b, m.body);
+      row.append(b);
+    }
     if (!mine) {
       const who = m.senderType === "AI" ? cfg?.aiName ?? "Assistant" : m.author ?? cfg?.workspaceName ?? "";
       const meta = el("div", "meta", `${who}${m.createdAt ? ` · ${fmtTime(m.createdAt)}` : ""}`);
@@ -400,6 +414,39 @@ const PHONE_ICON = (s: number) =>
       row.prepend(meta);
     }
     return row;
+  }
+
+  /** Rich card pushed by the business (often live, during a phone call): a product, a plan, a payment link. */
+  function cardView(k: Card) {
+    const box = el("div", `card card-${k.kind}${k.status === "paid" ? " card-paid" : ""}`);
+    const head = el("div", "card-head");
+    head.append(el("b", "", k.title));
+    if (k.status === "paid") head.append(el("span", "card-badge", "Paid ✓"));
+    box.append(head);
+    if (k.subtitle) box.append(el("div", "card-sub", k.subtitle));
+    if (k.lines?.length) {
+      const ul = el("ul", "card-lines");
+      for (const l of k.lines) {
+        const li = el("li");
+        li.append(el("span", "", l.label), el("span", "", l.value));
+        ul.append(li);
+      }
+      box.append(ul);
+    }
+    if (k.price) {
+      const p = el("div", "card-price");
+      p.append(el("span", "", k.kind === "payment" ? "Total" : "Price"), el("b", "", k.price));
+      box.append(p);
+    }
+    if (k.button && k.status !== "paid" && /^https:\/\//.test(k.button.url)) {
+      const a = el("a", "card-btn") as HTMLAnchorElement;
+      a.href = k.button.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = k.button.label;
+      box.append(a);
+    }
+    return box;
   }
 
   function needsEmail() {
@@ -595,6 +642,13 @@ const PHONE_ICON = (s: number) =>
         if (wasOpen) setOpen(true);
         runAutomations(d.automations, d.visitor.visits);
       }
+    });
+
+    socket.on("message:update", (m: Msg) => {
+      const i = messages.findIndex((x) => x.id === m.id);
+      if (i < 0) return;
+      messages[i] = m;
+      render();
     });
 
     socket.on("message", (m: Msg) => {

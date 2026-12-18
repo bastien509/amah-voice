@@ -8,13 +8,21 @@ import { emitAgents, visitorDto } from "@/server/hub";
 import { pushToWorkspace } from "@/server/push";
 import { sendTwilioTemplate, sendTwilioWhatsApp, twilioErrorText, TwilioError } from "@/server/twilio";
 import type { VoiceSession } from "./session";
+import { createPaymentLink, money, showCard } from "@/server/payments";
 
 export interface ToolContext {
   session: VoiceSession;
 }
 
 /** Tools the phone agent can use. Only offered when they can actually work for this business. */
-export function VOICE_TOOLS(s: VoiceSettings): Anthropic.Tool[] {
+export interface ToolOptions {
+  /** The caller is on the business's website right now (a "Call me" call), so cards reach their screen. */
+  onWebsite: boolean;
+  /** A payment account is connected and the owner allows payment links. */
+  payments: boolean;
+}
+
+export function VOICE_TOOLS(s: VoiceSettings, o: ToolOptions = { onWebsite: false, payments: false }): Anthropic.Tool[] {
   const tools: Anthropic.Tool[] = [
     {
       name: "create_request",
@@ -73,6 +81,49 @@ export function VOICE_TOOLS(s: VoiceSettings): Anthropic.Tool[] {
       },
     });
   }
+  if (o.onWebsite) {
+    tools.push({
+      name: "show_on_screen",
+      description:
+        "Show a card in the chat window on the caller's screen while you talk: a product, a plan, a price or a page, with an optional button to open a page of the business website. Use it whenever seeing something helps the caller decide. Tell them to look at their screen.",
+      input_schema: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "Short title, e.g. the product or plan name." },
+          subtitle: { type: "string", description: "One short line under the title." },
+          details: { type: "array", items: { type: "string" }, description: "Up to 5 short points (features, what's included)." },
+          price: { type: "string", description: "Price exactly as in the business knowledge, e.g. '$12.99 / month'." },
+          button_label: { type: "string", description: "e.g. 'See plans', 'Open the video studio'." },
+          url: { type: "string", description: "Full https URL on the business website for the button." },
+        },
+        required: ["title"],
+      },
+    });
+  }
+  if (o.payments) {
+    tools.push({
+      name: "create_payment_link",
+      description:
+        "Create an invoice with a secure PayPal 'Pay now' link for the items the caller wants to buy. Only after the caller confirmed the exact items, quantities and total. Use only prices from the business knowledge. The link appears on their screen if they're on the website, and can be sent on WhatsApp.",
+      input_schema: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "What they're paying for, e.g. 'Petiht Pro — Welcome to Petiht (1 month)'." },
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, quantity: { type: "integer", minimum: 1 }, unit_price: { type: "number", description: "Price of one unit, e.g. 12.99" } },
+              required: ["name", "quantity", "unit_price"],
+            },
+          },
+          currency: { type: "string", description: "ISO code, default USD." },
+          send_on_whatsapp: { type: "boolean", description: "Also text the link to the caller on WhatsApp." },
+        },
+        required: ["title", "items"],
+      },
+    });
+  }
   if (s.whatsappFollowup) {
     tools.push({
       name: "send_whatsapp",
@@ -104,6 +155,20 @@ const SaveContact = z.object({ name: z.string().max(120).optional(), email: z.st
 const Transfer = z.object({ reason: z.string().max(300).optional(), summary: z.string().min(1).max(400) });
 const SendWa = z.object({ message: z.string().min(1).max(1200) });
 const EndCall = z.object({ reason: z.string().max(200).optional() });
+const ShowCard = z.object({
+  title: z.string().min(1).max(80),
+  subtitle: z.string().max(140).optional(),
+  details: z.array(z.string().max(120)).max(6).optional(),
+  price: z.string().max(40).optional(),
+  button_label: z.string().max(40).optional(),
+  url: z.string().url().max(500).optional(),
+});
+const PayLink = z.object({
+  title: z.string().min(2).max(120),
+  items: z.array(z.object({ name: z.string().min(1).max(120), quantity: z.number().int().min(1).max(100), unit_price: z.number().positive().max(100000) })).min(1).max(20),
+  currency: z.string().regex(/^[A-Za-z]{3}$/).optional(),
+  send_on_whatsapp: z.boolean().optional(),
+});
 
 const KIND_LABEL = { order: "🛒 Order", booking: "📅 Booking request", quote: "💬 Quote request", callback: "📞 Callback request", other: "📝 Request" };
 
@@ -170,6 +235,49 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
         const r = await sendWhatsAppToCaller(session, p.data.message);
         return r.ok ? ok(use.id, "Sent on WhatsApp. Tell the caller it's on its way.") : err(use.id, r.reason);
       }
+      case "show_on_screen": {
+        const p = ShowCard.safeParse(use.input);
+        if (!p.success) return err(use.id, "Give the card a short title.");
+        let button: { label: string; url: string } | undefined;
+        if (p.data.url) {
+          if (!sameSite(p.data.url, s(session))) return err(use.id, "Buttons can only open pages of the business website. Show the card without a link.");
+          button = { label: p.data.button_label || "Open", url: p.data.url };
+        }
+        await showCard({
+          workspaceId: ws.id,
+          conversationId: session.conversation.id,
+          card: { kind: "info", title: p.data.title, subtitle: p.data.subtitle, lines: p.data.details?.map((d) => ({ label: d, value: "" })), price: p.data.price, button },
+          summary: `📲 Shown on screen: ${p.data.title}${p.data.price ? ` — ${p.data.price}` : ""}${button ? `\n${button.url}` : ""}`,
+        });
+        return ok(use.id, "It's on their screen now, in the chat window. Mention it naturally.");
+      }
+      case "create_payment_link": {
+        const p = PayLink.safeParse(use.input);
+        if (!p.success) return err(use.id, "List each item with a quantity and a unit price from the business knowledge.");
+        const total = p.data.items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+        if (total > session.settings.maxPaymentAmount) {
+          return err(use.id, `That total is above what you can bill by phone (${session.settings.maxPaymentAmount}). Offer to have the team follow up, and take a message.`);
+        }
+        const link = await createPaymentLink({
+          workspace: ws,
+          conversationId: session.conversation.id,
+          title: p.data.title,
+          items: p.data.items.map((i) => ({ name: i.name, quantity: i.quantity, unitPrice: i.unit_price })),
+          currency: p.data.currency,
+          createdBy: "voice",
+        });
+        session.outcome = "order";
+        const onScreen = session.isOnWebsite();
+        let wa = "";
+        if (p.data.send_on_whatsapp && session.settings.whatsappFollowup) {
+          const r = await sendWhatsAppToCaller(session, `${ws.name}: here's your secure payment link for ${p.data.title} (${money(link.amount, link.currency)}): ${link.url}`);
+          wa = r.ok ? " It was also sent on WhatsApp." : ` WhatsApp didn't work (${r.reason}).`;
+        }
+        return ok(
+          use.id,
+          `Payment link created: invoice #${link.number}, total ${money(link.amount, link.currency)}.${onScreen ? " A 'Pay now' card is on their screen in the chat window." : ""}${wa} Tell the caller where to find it. You'll be told when the payment arrives.`,
+        );
+      }
       case "end_call": {
         EndCall.parse(use.input ?? {});
         session.endSoon({ action: "hangup" }, session.turn?.spoken ?? "");
@@ -180,6 +288,20 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
   } catch (e) {
     console.error("[voice tool]", use.name, e);
     return err(use.id, "That didn't work. Apologize briefly and offer to take a message instead.");
+  }
+}
+
+const s = (session: VoiceSession) => session.workspace.websiteUrl ?? "";
+
+/** Card buttons may only open the business's own website (or its subdomains). */
+export function sameSite(url: string, website: string) {
+  try {
+    const u = new URL(url);
+    const site = new URL(website.startsWith("http") ? website : `https://${website}`).hostname.replace(/^www\./, "");
+    const host = u.hostname.replace(/^www\./, "");
+    return u.protocol === "https:" && (host === site || host.endsWith(`.${site}`));
+  } catch {
+    return false;
   }
 }
 

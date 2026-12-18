@@ -58,6 +58,22 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visib
 .call-teaser:hover { border-color: #7C3AED; box-shadow: 0 4px 14px rgba(124,58,237,.16); }
 .call-teaser:hover .wa-go { color: #7C3AED; }
 .call-ico { background: #7C3AED; }
+.card { width: 100%; max-width: 290px; background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; border-top-left-radius: 6px; padding: 14px; color: #0F172A; box-shadow: 0 2px 10px rgba(15,23,42,.06); animation: card-in .3s ease-out; }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.card-head b { font-size: 15px; font-weight: 650; line-height: 1.3; }
+.card-badge { flex: none; font-size: 11.5px; font-weight: 700; color: #047857; background: #ECFDF5; border-radius: 999px; padding: 2px 8px; }
+.card-sub { font-size: 12.5px; color: #64748B; margin-top: 2px; }
+.card-lines { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; }
+.card-lines li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid #F1F5F9; }
+.card-lines li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card-price { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px; border-top: 1px solid #E2E8F0; font-size: 13px; color: #64748B; }
+.card-price b { font-size: 19px; color: #0F172A; font-variant-numeric: tabular-nums; }
+.card-btn { display: flex; align-items: center; justify-content: center; height: 42px; margin-top: 12px; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 650; font-size: 14.5px; text-decoration: none; }
+.card-payment .card-btn { background: #FFC439; color: #111; }
+.card-btn:hover { filter: brightness(.96); }
+.card-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.card-paid { border-color: #A7F3D0; }
 .call-dial { font-size: 12.5px; color: #64748B; margin-top: 6px; text-decoration: underline; }
 .call-card { display: flex; flex-direction: column; gap: 4px; padding: 14px; background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; color: #0F172A; }
 .call-card b { font-size: 14.5px; font-weight: 650; }

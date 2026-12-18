@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/app/bits";
 import { VoiceAgentSection } from "@/components/app/voice-agent";
+import { PaymentsSection } from "@/components/app/payments-section";
 import { useApp } from "@/components/app/provider";
 import { api, timeAgo } from "@/lib/client";
 import { cn } from "@/lib/utils";
@@ -215,6 +216,8 @@ export default function ChannelsPage() {
         </section>
 
         <VoiceAgentSection />
+
+        <PaymentsSection />
       </div>
 
       {ch && connecting === "whatsapp" && ch.whatsappEasy.available ? (

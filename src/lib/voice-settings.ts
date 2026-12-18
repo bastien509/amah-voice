@@ -41,6 +41,10 @@ export interface VoiceSettings {
   /** Visitors can ask to be called from the website chat ("Call me"). */
   callMe: boolean;
   maxCallMinutes: number;
+  /** Let the agent create payment links (invoice + PayPal checkout) during calls. Needs a connected payment account. */
+  paymentLinks: boolean;
+  /** Highest total the agent may put on one payment link. */
+  maxPaymentAmount: number;
 }
 
 export const DEFAULT_VOICE: VoiceSettings = {
@@ -57,6 +61,8 @@ export const DEFAULT_VOICE: VoiceSettings = {
   whatsappFollowup: true,
   callMe: true,
   maxCallMinutes: 10,
+  paymentLinks: true,
+  maxPaymentAmount: 500,
 };
 
 export function voiceSettings(raw: unknown): VoiceSettings {

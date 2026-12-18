@@ -8,6 +8,7 @@ import { setting } from "@/server/config";
 import { channelVisitor, convDto, displayName, emitAgents, hub, msgDto } from "@/server/hub";
 import { pushToWorkspace } from "@/server/push";
 import { VOICE_TOOLS, runTool, type ToolContext } from "./tools";
+import { paymentsConnected } from "@/server/payments";
 import { languageLabel } from "./twiml";
 import { finishCall } from "./summary";
 
@@ -165,6 +166,8 @@ export class VoiceSession {
         ? "- Use send_whatsapp to text the caller a recap, a link or details they'd want in writing. Ask first: 'Can I send that to you on WhatsApp?'"
         : "",
       "- Use end_call after the caller says goodbye or clearly has nothing else. Say a short goodbye first.",
+      "- When the caller is on the website (see 'This call'), use show_on_screen to put the product, plan or page you're talking about on their screen, then say 'I've put it on your screen'.",
+      "- To sell: confirm the exact items, quantities and total out loud, then use create_payment_link. Only use prices from the business knowledge, never invent or discount. Tell the caller the 'Pay now' card is on their screen (or offer WhatsApp), and stay on the line while they pay if they want.",
       s.instructions.trim() ? `# Rules from the business owner (phone)\n${s.instructions.trim()}` : "",
       businessContext(ws, ai),
     ]
@@ -214,20 +217,18 @@ export class VoiceSession {
         model: setting("AI_MODEL") || "claude-haiku-5-5",
         max_tokens: 600,
         system: this.system(),
-        tools: VOICE_TOOLS(this.settings),
+        tools: VOICE_TOOLS(this.settings, { onWebsite: this.isOnWebsite(), payments: this.settings.paymentLinks && paymentsConnected(this.workspace) }),
         messages: this.history,
         thinking: { type: "disabled" },
         output_config: { effort: "low" },
       });
       turn.stream = stream;
-      let first = true;
       let stepText = "";
       stream.on("text", (delta) => {
         if (turn.cancelled || !delta) return;
         // The first token fixes the spoken language for the whole reply.
         // The session decides the spoken language (fixed, or "multi" auto-detection): no per-token lang.
         this.send({ type: "text", token: delta, last: false });
-        first = false;
         stepText += delta;
         turn.spoken += delta;
       });
@@ -275,6 +276,21 @@ export class VoiceSession {
       this.history[this.history.length - 1] = { role: "assistant", content: `${heard}…` };
     }
     if (t?.spoken.trim()) void this.save("AI", `${heard || t.spoken.trim()}… (interrupted)`);
+  }
+
+  /** The caller is browsing the business website right now (a "Call me" call): cards reach their screen. */
+  isOnWebsite() {
+    return Boolean(this.workspace && this.visitor && hub.live.get(this.workspace.id)?.has(this.visitor.id));
+  }
+
+  /** The customer just paid a link created during this call: thank them out loud. */
+  paymentReceived(what: string) {
+    if (this.ending || this.ws.readyState !== this.ws.OPEN) return;
+    this.cancelTurn();
+    const text = `Good news: I can see your payment of ${what} just came through. Thank you! Is there anything else I can help you with?`;
+    this.speak(text);
+    this.history.push({ role: "user", content: "(System: the customer's payment was received.)" }, { role: "assistant", content: text });
+    void this.save("AI", text);
   }
 
   /** Speaks a complete sentence (used for fixed messages and for human agents typing in the inbox). */

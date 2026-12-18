@@ -41,6 +41,8 @@ const Schema = z.object({
   whatsappFollowup: z.boolean(),
   callMe: z.boolean(),
   maxCallMinutes: z.number().int().min(2).max(20),
+  paymentLinks: z.boolean().optional(),
+  maxPaymentAmount: z.number().min(1).max(100000).optional(),
 });
 
 export const PUT = authed(

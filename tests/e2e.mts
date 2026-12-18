@@ -316,6 +316,22 @@ ok("wrong Twilio keys explained (422)", r.status === 422 && /accept these keys|T
 r = await fetch(`${BASE}/api/voice/call-me`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, clientId, phone: "+15550100000" }) });
 ok("Call me refused when the agent is off (409)", r.status === 409);
 
+console.log("\nPayment links");
+r = await call("/api/settings/payments", { token });
+ok("payments not connected by default", r.status === 200 && r.data.connected === false);
+r = await call("/api/settings/payments", { token, method: "PUT", body: { provider: "paypal", env: "sandbox", clientId: "A".repeat(40), secret: "B".repeat(40) } });
+ok("wrong PayPal keys refused (422)", r.status === 422, r.data?.error);
+const fakeLink = await db.paymentLink.create({ data: { workspaceId: wsId, title: "Test order", items: [{ name: "Linen shirt", quantity: 2, unitPrice: 19.5 }], amount: 39, currency: "USD" } });
+let pr = await fetch(`${BASE}/pay/${fakeLink.id}`);
+let html = (await pr.text()).replace(/<!-- -->/g, "");
+ok("invoice page shows items and total", pr.status === 200 && html.includes("Linen shirt") && html.includes("$39.00") && html.includes("Pay $39.00 with PayPal"));
+pr = await fetch(`${BASE}/api/pay/${fakeLink.id}/checkout`, { redirect: "manual" });
+ok("checkout without a payment account fails gracefully", pr.status === 303 && (pr.headers.get("location") ?? "").includes("error=checkout"));
+pr = await fetch(`${BASE}/api/pay/${fakeLink.id}/return?token=FAKE`, { redirect: "manual" });
+ok("forged PayPal return doesn't mark it paid", pr.status === 303 && (await db.paymentLink.findUnique({ where: { id: fakeLink.id } }))?.status === "open");
+pr = await fetch(`${BASE}/pay/does-not-exist`);
+ok("unknown invoice is 404", pr.status === 404);
+
 console.log("\nBilling");
 wr = await fetch(`${BASE}/api/webhooks/paypal`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event_type: "BILLING.SUBSCRIPTION.CANCELLED", resource: { id: "I-FAKE" } }) });
 ok("unverified PayPal webhook rejected", wr.status === 401 || wr.status === 500, String(wr.status));

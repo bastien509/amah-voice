@@ -64,6 +64,7 @@ export const msgDto = (m: Message & { user?: { name: string } | null }) => ({
   userId: m.userId,
   author: m.user?.name ?? null,
   body: m.body,
+  card: m.card ?? null,
   createdAt: m.createdAt,
 });
 
