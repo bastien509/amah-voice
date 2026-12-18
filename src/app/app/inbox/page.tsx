@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, BookmarkPlus, Bot, CheckCircle2, Clock, ExternalLink, Globe, Inbox, Loader2, Lock, MapPin, Monitor, RotateCcw, Search, Send, UserRound } from "lucide-react";
+import { ArrowLeft, BookmarkPlus, Bot, CheckCircle2, Clock, ExternalLink, Globe, Inbox, Loader2, Lock, MapPin, Monitor, RotateCcw, Search, Send, UserRound, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -481,9 +481,44 @@ function MessageRow({ m, meId, onSave }: { m: MessageDto; meId: string; onSave?:
           mine && m.senderType === "BOT" && "rounded-tr-md bg-secondary text-ink ring-1 ring-border",
         )}
       >
-        {m.body}
+        {m.attachments?.length ? (
+          <div className={cn("flex flex-col gap-2", (m.body && !isFileLabel(m.body)) || "-mx-1.5 -my-0.5")}>
+            {m.attachments.map((a) => (
+              <AttachmentView key={a.id} a={a} />
+            ))}
+            {m.body && !isFileLabel(m.body) && <span>{m.body}</span>}
+          </div>
+        ) : (
+          m.body
+        )}
       </div>
     </div>
+  );
+}
+
+/** "📷 Photo" / "📄 file.pdf" bodies are only labels for the inbox list: the file itself is shown. */
+const isFileLabel = (body: string) => /^((📷 Photo|🎤 Voice message|🎬 Video|📄 .+)\n?)+$/u.test(body.trim());
+
+function AttachmentView({ a }: { a: NonNullable<MessageDto["attachments"]>[number] }) {
+  const src = `/api/media/${a.id}`;
+  const size = a.size > 1024 * 1024 ? `${(a.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(a.size / 1024))} KB`;
+  if (a.kind === "image")
+    return (
+      <a href={src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl" title="Open full size">
+        {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-protected file */}
+        <img src={src} alt="Photo sent by the customer" loading="lazy" className="block h-auto max-h-96 w-64 max-w-full bg-muted object-contain sm:w-72" />
+      </a>
+    );
+  if (a.kind === "audio") return <audio controls preload="none" src={src} className="w-64 max-w-full" aria-label="Voice message" />;
+  if (a.kind === "video") return <video controls preload="metadata" src={src} className="block max-h-80 w-64 max-w-full rounded-xl sm:w-72" />;
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-xl border bg-background px-3 py-2 text-sm text-ink hover:bg-muted">
+      <FileText className="size-5 shrink-0 text-primary" />
+      <span className="min-w-0">
+        <span className="block truncate font-medium">{a.name || (a.mime === "application/pdf" ? "Document.pdf" : "File")}</span>
+        <span className="text-xs text-muted-foreground">{size} · open</span>
+      </span>
+    </a>
   );
 }
 

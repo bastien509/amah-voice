@@ -3,6 +3,9 @@ import { isTwilioWa, verifyMetaSignature, type ChannelSettings } from "@/server/
 
 const metaWa = (w: ChannelSettings["whatsapp"]) => (w && !isTwilioWa(w) ? w : undefined);
 import { channelVisitor, ingestVisitorMessage } from "@/server/hub";
+import { fetchMetaMedia, saveMedia, type Attachment } from "@/server/media";
+
+type WaMedia = { id: string; mime_type?: string; caption?: string; filename?: string };
 
 // One Meta app webhook handles both WhatsApp Cloud API and Messenger.
 // Configure in Meta for Developers: Callback URL = {APP_URL}/api/webhooks/meta,
@@ -24,7 +27,10 @@ interface WaPayload {
       value: {
         metadata?: { phone_number_id: string };
         contacts?: { wa_id: string; profile?: { name?: string } }[];
-        messages?: { from: string; id: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } } }[];
+        messages?: {
+          from: string; id: string; type: string; text?: { body: string }; button?: { text: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } };
+          image?: WaMedia; document?: WaMedia; audio?: WaMedia; video?: WaMedia; sticker?: WaMedia;
+        }[];
       };
     }[];
     messaging?: { sender: { id: string }; recipient: { id: string }; message?: { mid: string; text?: string; is_echo?: boolean; attachments?: { type: string }[] } }[];
@@ -51,15 +57,28 @@ export async function POST(req: Request) {
           const ws = await db.workspace.findFirst({ where: { channels: { path: ["whatsapp", "phoneNumberId"], equals: phoneNumberId } } });
           if (!ws || !verifyMetaSignature(raw, sig, metaWa((ws.channels as ChannelSettings).whatsapp)?.appSecret)) continue;
           for (const m of v.messages) {
+            const media = m.image ?? m.document ?? m.audio ?? m.video ?? m.sticker;
+            const files: Attachment[] = [];
+            let mediaFailed = false;
+            if (media?.id) {
+              try {
+                const token = metaWa((ws.channels as ChannelSettings).whatsapp)?.accessToken ?? "";
+                const f = await fetchMetaMedia(media.id, token);
+                files.push(await saveMedia(ws.id, f.data, media.mime_type || f.mime, media.filename));
+              } catch (e) {
+                mediaFailed = true;
+                console.error("[webhook:meta] media", e instanceof Error ? e.message : e);
+              }
+            }
             const text =
               m.text?.body ??
               m.button?.text ??
               m.interactive?.button_reply?.title ??
               m.interactive?.list_reply?.title ??
-              `[${m.type} message — open WhatsApp to view]`;
+              (media ? [media.caption, mediaFailed ? `[${m.type} couldn't be downloaded — open WhatsApp to view]` : ""].filter(Boolean).join("\n") : `[${m.type} message — open WhatsApp to view]`);
             const name = v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name;
             const visitor = await channelVisitor(ws, "WHATSAPP", m.from, { name, phone: `+${m.from}` });
-            await ingestVisitorMessage({ workspace: ws, visitor, channel: "WHATSAPP", body: text, externalId: `wa:${m.id}` });
+            await ingestVisitorMessage({ workspace: ws, visitor, channel: "WHATSAPP", body: text, externalId: `wa:${m.id}`, attachments: files });
           }
         }
       }

@@ -5,6 +5,7 @@ import type { KnowledgeItem, Message, PageView, Visitor, Workspace } from "@pris
 import { db } from "@/lib/db";
 import { planOf } from "@/lib/plans";
 import { setting } from "@/server/config";
+import { aiBlocks, type Attachment } from "@/server/media";
 
 export interface AiSettings {
   enabled?: boolean;
@@ -141,6 +142,7 @@ export async function aiReply(conversationId: string): Promise<AiReply | null> {
         "Set handoff to true when the visitor asks for a human, wants to buy something that needs a person, is upset, or shares an issue you can't solve.",
         "Set knowledgeMissing to false for greetings, thanks and small talk.",
         "Never invent prices, policies, discounts or order details.",
+        "Visitors may send photos or PDFs, often a payment receipt (MonCash, bank transfer, PayPal, cash deposit). Read it and briefly say what you see: method, amount, date and reference. Thank them and say the team will check it and confirm. Never say the payment is confirmed or received yourself, and set handoff to true so a person verifies it. If the photo is unreadable, ask them to send a clearer one.",
         businessContext(ws, settings),
       ].join("\n"),
       cache_control: { type: "ephemeral" as const },
@@ -153,6 +155,20 @@ export async function aiReply(conversationId: string): Promise<AiReply | null> {
   if (pages) {
     const last = messages[messages.length - 1];
     last.content = `${last.content}\n\n(Context, not from the visitor: recently viewed pages: ${pages})`;
+  }
+
+  // Photos and PDFs the visitor sent since the last reply: show them to the model.
+  const fresh: Attachment[] = [];
+  for (const m of conv.messages) {
+    if (m.senderType !== "VISITOR") break;
+    fresh.push(...((m.attachments as Attachment[] | null) ?? []));
+  }
+  if (fresh.length) {
+    const blocks = await aiBlocks(fresh);
+    if (blocks.length) {
+      const last = messages[messages.length - 1];
+      last.content = [...blocks, { type: "text" as const, text: String(last.content) }];
+    }
   }
 
   const question = lastVisitorText(conv);

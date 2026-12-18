@@ -7,6 +7,7 @@ import { pushToWorkspace } from "./push";
 import { recordUnanswered } from "./unanswered";
 import { isTwilioWa, sendMessenger, sendTikTok, sendWhatsApp, type ChannelSettings } from "./channels";
 import { sendTwilioWhatsApp, TwilioError, twilioErrorText } from "./twilio";
+import { attachmentLabel, type Attachment } from "@/server/media";
 
 const CHANNEL_NAME = { WEB: "the website", WHATSAPP: "WhatsApp", MESSENGER: "Messenger", TIKTOK: "TikTok", PHONE: "the phone" } as const;
 
@@ -65,6 +66,7 @@ export const msgDto = (m: Message & { user?: { name: string } | null }) => ({
   author: m.user?.name ?? null,
   body: m.body,
   card: m.card ?? null,
+  attachments: (m.attachments as Attachment[] | null) ?? [],
   createdAt: m.createdAt,
 });
 
@@ -124,8 +126,11 @@ export async function ingestVisitorMessage(opts: {
   channel: Channel;
   body: string;
   externalId?: string;
+  /** Photos and files already saved with saveMedia. */
+  attachments?: Attachment[];
 }) {
-  const body = opts.body.trim().slice(0, 4000);
+  const files = opts.attachments ?? [];
+  const body = (opts.body.trim() || files.map(attachmentLabel).join("\n")).slice(0, 4000);
   if (!body || opts.workspace.suspended) return null;
   if (opts.externalId) {
     const dup = await db.message.findFirst({ where: { externalId: opts.externalId } });
@@ -152,7 +157,7 @@ export async function ingestVisitorMessage(opts: {
   }
 
   const msg = await db.message.create({
-    data: { conversationId: conv.id, senderType: "VISITOR", body, externalId: opts.externalId },
+    data: { conversationId: conv.id, senderType: "VISITOR", body, externalId: opts.externalId, attachments: files.length ? (files as object[]) : undefined },
   });
   conv = await db.conversation.update({
     where: { id: conv.id },

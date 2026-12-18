@@ -316,6 +316,24 @@ ok("wrong Twilio keys explained (422)", r.status === 422 && /accept these keys|T
 r = await fetch(`${BASE}/api/voice/call-me`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, clientId, phone: "+15550100000" }) });
 ok("Call me refused when the agent is off (409)", r.status === 409);
 
+console.log("\nCustomer photos (receipts)");
+const pngBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const photo = await db.mediaFile.create({ data: { workspaceId: wsId, mime: "image/png", size: pngBytes.length, data: pngBytes } });
+const svg = await db.mediaFile.create({ data: { workspaceId: wsId, mime: "image/svg+xml", size: 20, data: Buffer.from("<svg onload=alert(1)>") } });
+let mr = await fetch(`${BASE}/api/media/${photo.id}`);
+ok("photo needs a signed-in team member", mr.status === 401);
+mr = await fetch(`${BASE}/api/media/${photo.id}`, { headers: { authorization: `Bearer ${token}` } });
+ok("team member sees the photo", mr.status === 200 && mr.headers.get("content-type") === "image/png" && Buffer.from(await mr.arrayBuffer()).equals(pngBytes));
+mr = await fetch(`${BASE}/api/media/${svg.id}`, { headers: { authorization: `Bearer ${token}` } });
+ok("risky file types are downloaded, never rendered", mr.headers.get("content-type") === "application/octet-stream" && (mr.headers.get("content-disposition") ?? "").startsWith("attachment"));
+const otherWs = await db.workspace.findFirst({ where: { id: { not: wsId } }, select: { id: true } });
+const foreign = otherWs && (await db.mediaFile.create({ data: { workspaceId: otherWs.id, mime: "image/png", size: pngBytes.length, data: pngBytes } }));
+if (foreign) {
+  mr = await fetch(`${BASE}/api/media/${foreign.id}`, { headers: { authorization: `Bearer ${token}` } });
+  ok("another business's photos stay private", mr.status === 404);
+  await db.mediaFile.delete({ where: { id: foreign.id } });
+}
+
 console.log("\nPayment links");
 r = await call("/api/settings/payments", { token });
 ok("payments not connected by default", r.status === 200 && r.data.connected === false);

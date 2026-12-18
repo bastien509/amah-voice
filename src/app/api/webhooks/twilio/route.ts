@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { isTwilioWa, type ChannelSettings } from "@/server/channels";
 import { channelVisitor, emitAgents, ingestVisitorMessage } from "@/server/hub";
-import { normalizePhone, twilioErrorText, verifyTwilioSignature } from "@/server/twilio";
+import { fetchTwilioMedia, saveMedia, type Attachment } from "@/server/media";
+import { normalizePhone, platformTwilio, twilioErrorText, verifyTwilioSignature } from "@/server/twilio";
 
 const EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>';
 const twiml = () => new Response(EMPTY_TWIML, { headers: { "content-type": "text/xml" } });
@@ -39,17 +40,30 @@ export async function POST(req: Request) {
     const from = normalizePhone(params.From ?? "");
     if (!ws || !from || !params.MessageSid) return twiml();
 
-    const media = Number(params.NumMedia ?? 0);
-    const kind = (params.MediaContentType0 ?? "").split("/")[0];
-    const attachment = media
-      ? `[${kind === "image" ? "Photo" : kind === "audio" ? "Voice message" : kind === "video" ? "Video" : "File"} received on WhatsApp]`
-      : params.Latitude
-        ? `[Location shared: https://maps.google.com/?q=${params.Latitude},${params.Longitude}]`
-        : "";
-    const body = [params.Body?.trim(), attachment].filter(Boolean).join("\n") || "[Message received on WhatsApp]";
+    // Photos, PDFs, voice notes: download them now (Twilio's links need our credentials).
+    const files: Attachment[] = [];
+    let failed = 0;
+    const creds = platformTwilio();
+    for (let i = 0; i < Math.min(Number(params.NumMedia ?? 0), 5); i++) {
+      const url = params[`MediaUrl${i}`];
+      if (!url || !creds) {
+        failed++;
+        continue;
+      }
+      try {
+        const f = await fetchTwilioMedia(url, creds);
+        files.push(await saveMedia(ws.id, f.data, params[`MediaContentType${i}`] || f.mime));
+      } catch (e) {
+        failed++;
+        console.error("[webhook:twilio] media", e instanceof Error ? e.message : e);
+      }
+    }
+    const location = params.Latitude ? `[Location shared: https://maps.google.com/?q=${params.Latitude},${params.Longitude}]` : "";
+    const missing = failed ? `[${failed} file${failed > 1 ? "s" : ""} couldn't be downloaded — open WhatsApp to view]` : "";
+    const body = [params.Body?.trim(), location, missing].filter(Boolean).join("\n") || (files.length ? "" : "[Message received on WhatsApp]");
 
     const visitor = await channelVisitor(ws, "WHATSAPP", from.slice(1), { name: params.ProfileName || undefined, phone: from });
-    await ingestVisitorMessage({ workspace: ws, visitor, channel: "WHATSAPP", body, externalId: `tw:${params.MessageSid}` });
+    await ingestVisitorMessage({ workspace: ws, visitor, channel: "WHATSAPP", body, externalId: `tw:${params.MessageSid}`, attachments: files });
   } catch (e) {
     console.error("[webhook:twilio]", e);
   }

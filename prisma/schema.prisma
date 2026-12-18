@@ -65,35 +65,36 @@ model User {
 }
 
 model Workspace {
-  id            String               @id @default(cuid())
-  name          String
-  publicKey     String               @unique
-  websiteUrl    String?
-  createdAt     DateTime             @default(now())
-  plan          Plan                 @default(FREE)
-  subStatus     SubStatus            @default(NONE)
-  paypalSubId   String?              @unique
-  periodStart   DateTime             @default(now())
-  convUsed      Int                  @default(0)
-  aiUsed        Int                  @default(0)
-  voiceSecondsUsed Int               @default(0)
-  voice         Json                 @default("{}")
+  id               String               @id @default(cuid())
+  name             String
+  publicKey        String               @unique
+  websiteUrl       String?
+  createdAt        DateTime             @default(now())
+  plan             Plan                 @default(FREE)
+  subStatus        SubStatus            @default(NONE)
+  paypalSubId      String?              @unique
+  periodStart      DateTime             @default(now())
+  convUsed         Int                  @default(0)
+  aiUsed           Int                  @default(0)
+  voiceSecondsUsed Int                  @default(0)
+  voice            Json                 @default("{}")
   /// Seller's own payment account for payment links (PayPal), secret encrypted.
-  paymentsConfig Json                @default("{}")
-  calls         Call[]
-  paymentLinks  PaymentLink[]
-  widget        Json                 @default("{}")
-  ai            Json                 @default("{}")
-  channels      Json                 @default("{}")
-  installedAt   DateTime?
-  suspended     Boolean              @default(false)
-  payments      Payment[]
-  members       Membership[]
-  visitors      Visitor[]
-  conversations Conversation[]
-  automations   Automation[]
-  knowledge     KnowledgeItem[]
-  unanswered    UnansweredQuestion[]
+  paymentsConfig   Json                 @default("{}")
+  calls            Call[]
+  paymentLinks     PaymentLink[]
+  widget           Json                 @default("{}")
+  ai               Json                 @default("{}")
+  channels         Json                 @default("{}")
+  installedAt      DateTime?
+  suspended        Boolean              @default(false)
+  payments         Payment[]
+  members          Membership[]
+  visitors         Visitor[]
+  conversations    Conversation[]
+  automations      Automation[]
+  knowledge        KnowledgeItem[]
+  unanswered       UnansweredQuestion[]
+  mediaFiles       MediaFile[]
 }
 
 model Membership {
@@ -159,19 +160,19 @@ model PageView {
 }
 
 model Conversation {
-  id            String     @id @default(cuid())
+  id            String        @id @default(cuid())
   workspaceId   String
   visitorId     String
-  channel       Channel    @default(WEB)
-  status        ConvStatus @default(OPEN)
+  channel       Channel       @default(WEB)
+  status        ConvStatus    @default(OPEN)
   assigneeId    String?
-  aiActive      Boolean    @default(true)
-  unread        Int        @default(0)
+  aiActive      Boolean       @default(true)
+  unread        Int           @default(0)
   lastMessage   String?
-  lastMessageAt DateTime   @default(now())
-  createdAt     DateTime   @default(now())
-  workspace     Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  visitor       Visitor    @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  visitor       Visitor       @relation(fields: [visitorId], references: [id], onDelete: Cascade)
   messages      Message[]
   calls         Call[]
   paymentLinks  PaymentLink[]
@@ -238,6 +239,8 @@ model Message {
   externalId     String?
   /// Rich card shown in the chat widget (product, plan, payment link…).
   card           Json?
+  /// Photos and files the visitor sent: [{ id, kind, mime, name, size }] (bytes in MediaFile).
+  attachments    Json?
   createdAt      DateTime     @default(now())
   seenAt         DateTime?
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -325,4 +328,19 @@ model AdminAudit {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// A photo or file received from a customer (e.g. a payment receipt on WhatsApp).
+/// Private to the workspace: served only to its members by /api/media/[id].
+model MediaFile {
+  id          String    @id @default(cuid())
+  workspaceId String
+  mime        String
+  name        String?
+  size        Int
+  data        Bytes
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
 }
