@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, BookmarkPlus, Bot, CheckCircle2, Clock, ExternalLink, Globe, Inbox, Loader2, Lock, MapPin, Monitor, RotateCcw, Search, Send, UserRound, FileText } from "lucide-react";
+import { ArrowLeft, BookmarkPlus, Bot, CheckCircle2, ChevronDown, Clock, Inbox, Loader2, Lock, PanelRight, PanelRightClose, RotateCcw, Search, Send, UserRound, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -190,6 +190,11 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
   const [visitorTyping, setVisitorTyping] = useState("");
   const [now, setNow] = useState(Date.now());
   const scroller = useRef<HTMLDivElement>(null);
+  const [infoOpen, setInfoOpen] = useState(() => typeof window !== "undefined" && localStorage.getItem(INFO_KEY) !== "0" && window.matchMedia("(min-width: 1280px)").matches);
+  function toggleInfo(open: boolean) {
+    setInfoOpen(open);
+    if (window.matchMedia("(min-width: 1280px)").matches) localStorage.setItem(INFO_KEY, open ? "1" : "0");
+  }
 
   const load = useCallback(async () => {
     try {
@@ -314,6 +319,16 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant={infoOpen ? "secondary" : "outline"}
+              size="icon-sm"
+              onClick={() => toggleInfo(!infoOpen)}
+              aria-label={infoOpen ? "Hide customer details" : "Show customer details"}
+              aria-pressed={infoOpen}
+              title="Customer details"
+            >
+              <PanelRight className="size-4" />
+            </Button>
             {c.aiActive && me.aiEnabled ? (
               <Button variant="outline" size="sm" onClick={() => patch({ aiActive: false })} title="Stop the AI from replying in this chat">
                 <Bot className="size-3.5 text-primary" /> <span className="hidden sm:inline">AI is replying ·</span> Take over
@@ -386,7 +401,7 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
         </form>
       </section>
 
-      <VisitorPanel d={d} now={now} />
+      <VisitorPanel d={d} now={now} open={infoOpen} onClose={() => toggleInfo(false)} />
       <SaveAnswer value={saving} onClose={() => setSaving(null)} />
     </div>
   );
@@ -522,16 +537,11 @@ function AttachmentView({ a }: { a: NonNullable<MessageDto["attachments"]>[numbe
   );
 }
 
-function VisitorPanel({ d, now }: { d: Detail; now: number }) {
+const INFO_KEY = "amah.customerPanel";
+
+/** Customer details beside the conversation: contact data (only what we know) and the pages they viewed. */
+function VisitorPanel({ d, now, open, onClose }: { d: Detail; now: number; open: boolean; onClose: () => void }) {
   const v = d.conversation.visitor;
-  const [notes, setNotes] = useState(v.notes ?? "");
-  const [email, setEmail] = useState(v.email ?? "");
-  const [name, setName] = useState(v.name ?? "");
-  useEffect(() => {
-    setNotes(v.notes ?? "");
-    setEmail(v.email ?? "");
-    setName(v.name ?? "");
-  }, [v.id, v.notes, v.email, v.name]);
 
   async function save(data: Record<string, string>) {
     try {
@@ -542,100 +552,175 @@ function VisitorPanel({ d, now }: { d: Detail; now: number }) {
     }
   }
 
-  const rows = useMemo(
-    () =>
-      [
-        { icon: MapPin, label: "Location", value: [v.city, v.country].filter(Boolean).join(", ") || null },
-        { icon: Monitor, label: "Device", value: [v.browser, v.os].filter(Boolean).join(" · ") || null },
-        { icon: Globe, label: "Language", value: v.language },
-        { icon: ExternalLink, label: "Came from", value: v.referrer ? shortHost(v.referrer) : v.channel === "WEB" ? "Direct" : null },
-        { icon: Clock, label: "Visits", value: `${v.visits} · first ${timeAgo(v.firstSeenAt)}` },
-      ].filter((r) => r.value),
-    [v],
-  );
+  const facts = [
+    { label: "Location", value: [v.city, v.country].filter(Boolean).join(", ") },
+    { label: "Browser", value: [v.browser, v.os].filter(Boolean).join(" · ") },
+    { label: "Language", value: v.language ?? "" },
+    { label: "Came from", value: v.referrer ? shortHost(v.referrer) : "" },
+    { label: "Visits", value: v.channel === "WEB" ? `${v.visits} · first ${timeAgo(v.firstSeenAt)}` : "" },
+  ].filter((f) => f.value);
 
   return (
-    <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-l bg-card xl:block" aria-label="Visitor details">
-      <div className="border-b p-4">
-        <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Visitor</div>
-        <div className="mt-3 space-y-2">
-          <Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== (v.name ?? "") && save({ name })} placeholder="Add name" className="h-8" aria-label="Name" />
-          <Input value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => email !== (v.email ?? "") && save({ email })} placeholder="Add email" className="h-8" aria-label="Email" type="email" />
-          {v.phone && <div className="px-1 text-sm text-ink">{v.phone}</div>}
-        </div>
-        <dl className="mt-4 space-y-2.5">
-          {rows.map((r) => (
-            <div key={r.label} className="flex items-start gap-2.5 text-[13px]">
-              <r.icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-              <dt className="sr-only">{r.label}</dt>
-              <dd className="min-w-0 break-words text-ink">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      {d.conversation.channel === "WEB" && (
-        <div className="border-b p-4">
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Live activity</div>
-            {d.live && (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-ink">
-                <span className="live-dot" /> On site {duration(now - d.live.since)}
-              </span>
-            )}
-          </div>
-          {d.liveLocked ? (
-            <Link href="/app/billing" className="mt-3 flex items-start gap-2 rounded-lg border border-dashed p-2.5 text-[13px] text-muted-foreground hover:border-primary/40">
-              <Lock className="mt-0.5 size-3.5 shrink-0 text-primary" />
-              <span>See the page this visitor is reading right now, live. Available on Starter and above.</span>
-            </Link>
-          ) : d.live ? (
-            <a href={d.live.url} target="_blank" rel="noreferrer" className="mt-3 block rounded-lg border bg-accent/50 p-2.5 text-[13px] hover:border-primary/40">
-              <div className="truncate font-medium text-ink">{d.live.title || shortUrl(d.live.url)}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {shortUrl(d.live.url)} · {duration(now - d.live.pageSince)}
+    <>
+      {open && <button aria-label="Close customer details" onClick={onClose} className="fixed inset-0 z-30 bg-black/20 xl:hidden" />}
+      <aside
+        className={cn(
+          "w-[320px] max-w-[88vw] shrink-0 overflow-y-auto border-l bg-card",
+          "fixed inset-y-0 right-0 z-40 shadow-xl xl:static xl:z-auto xl:shadow-none",
+          open ? "block" : "hidden",
+        )}
+        aria-label="Customer details"
+      >
+        <PanelSection
+          title="Customer data"
+          action={
+            <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-ink" aria-label="Hide customer details" title="Hide">
+              <PanelRightClose className="size-4" />
+            </button>
+          }
+        >
+          <dl className="grid grid-cols-[88px_1fr] items-center gap-x-3 gap-y-1.5 text-[13px]">
+            <EditableField key={`n${v.id}${v.name}`} label="Name" value={v.name} placeholder="Add name" onSave={(name) => save({ name })} />
+            <EditableField key={`e${v.id}${v.email}`} label="Email" type="email" value={v.email} placeholder="Add email" onSave={(email) => save({ email })} />
+            <EditableField key={`p${v.id}${v.phone}`} label="Phone" type="tel" value={v.phone} placeholder="Add phone" onSave={(phone) => save({ phone })} />
+            {facts.map((f) => (
+              <div key={f.label} className="contents">
+                <dt className="py-1 text-muted-foreground">{f.label}</dt>
+                <dd className="min-w-0 py-1 break-words text-ink">{f.value}</dd>
               </div>
-            </a>
-          ) : (
-            <p className="mt-2 text-[13px] text-muted-foreground">Not on your website right now.</p>
-          )}
-
-          <div className="mt-4 text-xs font-medium text-muted-foreground">Visited pages</div>
-          <ol className="mt-2 space-y-2">
-            {d.pageViews.map((p) => (
-              <li key={p.id} className="flex gap-2 text-[13px]">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/50" />
-                <div className="min-w-0">
-                  <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-ink hover:text-primary">
-                    {p.title || shortUrl(p.url)}
-                  </a>
-                  <div className="text-[11px] text-muted-foreground">{timeAgo(p.createdAt)}</div>
-                </div>
-              </li>
             ))}
-          </ol>
-          {d.pageHistoryLocked && (
-            <Link href="/app/billing" className="mt-3 flex items-center gap-1.5 text-xs text-primary hover:underline">
-              <Lock className="size-3" /> Full page history on Starter and above
-            </Link>
-          )}
-        </div>
+          </dl>
+        </PanelSection>
+
+        <LastViewed d={d} now={now} />
+
+        <PanelSection title="Notes">
+          <NotesField key={`${v.id}${v.notes}`} value={v.notes} onSave={(notes) => save({ notes })} />
+        </PanelSection>
+      </aside>
+    </>
+  );
+}
+
+function PanelSection({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className="border-b px-4 py-3.5 last:border-b-0">
+      <header className="flex items-center gap-2">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-1 text-sm font-semibold text-ink">
+          {title}
+          <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+        </button>
+        <div className="ml-auto">{action}</div>
+      </header>
+      {open && <div className="mt-3">{children}</div>}
+    </section>
+  );
+}
+
+/** Looks like text; becomes an input on focus and saves on blur or Enter. */
+function EditableField({ label, value, placeholder, type = "text", onSave }: { label: string; value: string | null; placeholder: string; type?: string; onSave: (v: string) => void }) {
+  const [val, setVal] = useState(value ?? "");
+  const id = `field-${label.toLowerCase()}`;
+  return (
+    <>
+      <dt className="py-1 text-muted-foreground">
+        <label htmlFor={id}>{label}</label>
+      </dt>
+      <dd className="min-w-0">
+        <input
+          id={id}
+          type={type}
+          value={val}
+          placeholder={placeholder}
+          onChange={(e) => setVal(e.target.value)}
+          onBlur={() => val.trim() !== (value ?? "") && onSave(val.trim())}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="h-7 w-full truncate rounded-md border border-transparent bg-transparent px-1.5 -mx-1.5 text-[13px] text-ink outline-none placeholder:text-muted-foreground/70 hover:border-border focus:border-primary/50 focus:bg-background focus:ring-2 focus:ring-primary/10"
+        />
+      </dd>
+    </>
+  );
+}
+
+function NotesField({ value, onSave }: { value: string | null; onSave: (v: string) => void }) {
+  const [notes, setNotes] = useState(value ?? "");
+  return (
+    <Textarea
+      aria-label="Notes"
+      value={notes}
+      onChange={(e) => setNotes(e.target.value)}
+      onBlur={() => notes !== (value ?? "") && onSave(notes)}
+      placeholder="Only your team sees this"
+      className="min-h-20 text-[13px]"
+    />
+  );
+}
+
+function fullDate(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function LastViewed({ d, now }: { d: Detail; now: number }) {
+  const [all, setAll] = useState(false);
+  const views = d.pageViews;
+  if (d.conversation.channel !== "WEB" && !views.length) return null;
+  const liveNow = Boolean(d.live && !d.liveLocked);
+  const [last, ...rest] = views;
+  // While they're on the site the live page is on top, so the history includes the latest saved view too.
+  const history = liveNow ? views : rest;
+
+  return (
+    <PanelSection
+      title="Last viewed page"
+      action={
+        d.live ? (
+          <span className="flex items-center gap-1.5 text-xs font-medium text-ink">
+            <span className="live-dot" /> On site {duration(now - d.live.since)}
+          </span>
+        ) : null
+      }
+    >
+      {liveNow && d.live ? (
+        <a href={d.live.url} target="_blank" rel="noreferrer" className="group block">
+          <div className="truncate text-[13px] text-ink group-hover:text-primary group-hover:underline">{d.live.url}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">Viewing now · {duration(now - d.live.pageSince)}</div>
+        </a>
+      ) : last ? (
+        <a href={last.url} target="_blank" rel="noreferrer" className="group block">
+          <div className="truncate text-[13px] text-ink group-hover:text-primary group-hover:underline">{last.url}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{fullDate(last.createdAt)}</div>
+        </a>
+      ) : (
+        <p className="text-[13px] text-muted-foreground">No pages viewed yet.</p>
       )}
 
-      <div className="p-4">
-        <label htmlFor="notes" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          Notes
-        </label>
-        <Textarea
-          id="notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          onBlur={() => notes !== (v.notes ?? "") && save({ notes })}
-          placeholder="Only your team sees this"
-          className="mt-2 min-h-24 text-[13px]"
-        />
-      </div>
-    </aside>
+      {all && history.length > 0 && (
+        <ol className="mt-3 space-y-2.5 border-l pl-3">
+          {history.map((p) => (
+            <li key={p.id} className="min-w-0">
+              <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-[13px] text-ink hover:text-primary hover:underline" title={p.url}>
+                {p.title || shortUrl(p.url)}
+              </a>
+              <div className="truncate text-[11px] text-muted-foreground">
+                {shortUrl(p.url)} · {fullDate(p.createdAt)}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {history.length > 0 && (
+        <button onClick={() => setAll(!all)} className="mt-2.5 text-[13px] font-medium text-ink underline underline-offset-2 hover:text-primary">
+          {all ? "Show less" : "Show all"}
+        </button>
+      )}
+      {d.pageHistoryLocked && (
+        <Link href="/app/billing" className="mt-3 flex items-center gap-1.5 text-xs text-primary hover:underline">
+          <Lock className="size-3" /> Full page history on Starter and above
+        </Link>
+      )}
+    </PanelSection>
   );
 }
 
