@@ -106,7 +106,7 @@ export interface MessageDto {
   author: string | null;
   body: string;
   createdAt: string;
-  attachments?: { id: string; kind: "image" | "audio" | "video" | "file"; mime: string; name: string | null; size: number }[];
+  attachments?: { id: string; kind: "image" | "audio" | "video" | "file"; mime: string; name: string | null; size: number; t?: string }[];
 }
 export interface MeDto {
   user: { id: string; name: string; email: string; avatarColor: string; avatarUrl: string | null };

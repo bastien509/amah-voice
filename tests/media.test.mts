@@ -1,8 +1,13 @@
-import { attachmentLabel, aiReadable, mediaKind } from "../src/server/media.ts";
+import { attachmentLabel, aiReadable, mediaKind, signMedia, verifyMedia, uploadAllowed, publicMediaUrl } from "../src/server/media.ts";
 let fail = 0;
 const ok = (name: string, cond: boolean) => (cond ? console.log("✓", name) : (fail++, console.log("✗", name)));
 ok("photo kind", mediaKind("image/jpeg") === "image" && mediaKind("application/pdf") === "file" && mediaKind("audio/ogg") === "audio");
 ok("labels", attachmentLabel({ kind: "image", name: null }) === "📷 Photo" && attachmentLabel({ kind: "file", name: "receipt.pdf" }) === "📄 receipt.pdf");
 ok("AI reads photos and PDFs only", aiReadable("image/jpeg") && aiReadable("application/pdf") && !aiReadable("image/heic") && !aiReadable("audio/ogg"));
+ok("signed link accepts its own token", verifyMedia("abc123", signMedia("abc123")));
+ok("signed link rejects another file's token", !verifyMedia("abc124", signMedia("abc123")) && !verifyMedia("abc123", null) && !verifyMedia("abc123", "x"));
+ok("public link carries the token", publicMediaUrl("https://live.amah.ai/", "f1") === `https://live.amah.ai/api/media/f1?t=${signMedia("f1")}`);
+ok("uploads: photos, videos, PDF and Office files", ["image/png", "image/jpeg", "video/mp4", "video/quicktime", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"].every(uploadAllowed));
+ok("uploads: no HTML, SVG, scripts or programs", !["text/html", "image/svg+xml", "application/javascript", "application/x-msdownload", ""].some(uploadAllowed));
 console.log(fail ? `${fail} failed` : "all passed");
 process.exit(fail ? 1 : 0);

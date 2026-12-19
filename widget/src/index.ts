@@ -22,7 +22,17 @@ interface Msg {
   author: string | null;
   body: string;
   card?: Card | null;
+  attachments?: Attachment[];
   createdAt: string;
+}
+interface Attachment {
+  id: string;
+  kind: "image" | "audio" | "video" | "file";
+  mime: string;
+  name: string | null;
+  size: number;
+  /** Signs the file link so this visitor can open it. */
+  t?: string;
 }
 interface Trigger {
   type: "time_on_page" | "page_url" | "first_visit" | "returning_visitor" | "exit_intent" | "scroll_depth";
@@ -187,7 +197,19 @@ const PHONE_ICON = (s: number) =>
   send.type = "submit";
   send.setAttribute("aria-label", "Send message");
   send.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z" fill="currentColor"/></svg>`;
-  form.append(input, send);
+  // Attach a screenshot, photo, video or document.
+  const attach = el("button", "attach") as HTMLButtonElement;
+  attach.type = "button";
+  attach.setAttribute("aria-label", "Attach a file");
+  attach.title = "Send a photo, video or file";
+  attach.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l8.5-8.5a3.7 3.7 0 015.2 5.2l-8.5 8.5a1.8 1.8 0 01-2.6-2.6l7.8-7.8"/></svg>`;
+  const fileInput = el("input", "file-input") as HTMLInputElement;
+  fileInput.type = "file";
+  fileInput.multiple = true;
+  fileInput.accept = "image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip";
+  fileInput.tabIndex = -1;
+  fileInput.setAttribute("aria-hidden", "true");
+  form.append(attach, input, send, fileInput);
 
   const brand = el("a", "brand");
   brand.href = `https://live.amah.ai/?ref=widget&utm_source=widget&utm_medium=powered_by&utm_campaign=${encodeURIComponent(location.hostname)}`;
@@ -402,6 +424,13 @@ const PHONE_ICON = (s: number) =>
     const row = el("div", `row ${mine ? "me" : "them"}`);
     if (m.card) {
       row.append(cardView(m.card));
+    } else if (m.attachments?.length) {
+      for (const a of m.attachments) row.append(fileView(a, mine));
+      if (m.body && !FILE_LABEL.test(m.body.trim())) {
+        const b = el("div", "bubble");
+        linkify(b, m.body);
+        row.append(b);
+      }
     } else {
       const b = el("div", "bubble");
       linkify(b, m.body);
@@ -414,6 +443,55 @@ const PHONE_ICON = (s: number) =>
       row.prepend(meta);
     }
     return row;
+  }
+
+  const FILE_LABEL = /^((📷 Photo|🎤 Voice message|🎬 Video|📄 .+)\n?)+$/u;
+  const fileUrl = (a: Attachment) => `${origin}/api/media/${encodeURIComponent(a.id)}?t=${encodeURIComponent(a.t ?? "")}`;
+  const fmtSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+  /** A photo, video or document in the conversation. */
+  function fileView(a: Attachment, mine: boolean) {
+    const url = fileUrl(a);
+    if (a.kind === "image") {
+      const link = el("a", "media") as HTMLAnchorElement;
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.title = "Open full size";
+      const img = el("img") as HTMLImageElement;
+      img.src = url;
+      img.alt = a.name || (mine ? "Your photo" : "Photo");
+      img.loading = "lazy";
+      img.addEventListener("load", () => {
+        if (list.scrollHeight - list.scrollTop - list.clientHeight < img.height + 80) list.scrollTop = list.scrollHeight;
+      });
+      link.append(img);
+      return link;
+    }
+    if (a.kind === "video") {
+      const v = el("video", "media video") as HTMLVideoElement;
+      v.src = url;
+      v.controls = true;
+      v.preload = "metadata";
+      v.setAttribute("playsinline", "");
+      return v;
+    }
+    if (a.kind === "audio") {
+      const au = el("audio", "audio") as HTMLAudioElement;
+      au.src = url;
+      au.controls = true;
+      au.preload = "none";
+      return au;
+    }
+    const f = el("a", "file") as HTMLAnchorElement;
+    f.href = url;
+    f.target = "_blank";
+    f.rel = "noopener";
+    f.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>`;
+    const txt = el("span", "file-text");
+    txt.append(el("b", "", a.name || "File"), el("small", "", `${fmtSize(a.size)} · Open`));
+    f.append(txt);
+    return f;
   }
 
   /** Rich card pushed by the business (often live, during a phone call): a product, a plan, a payment link. */
@@ -582,6 +660,94 @@ const PHONE_ICON = (s: number) =>
         setTimeout(() => err.remove(), 4000);
       }
     });
+  });
+
+  // ---------------- Files ----------------
+  const MAX_BYTES = 16 * 1024 * 1024;
+  function flash(text: string) {
+    const err = el("div", "error", text);
+    list.append(err);
+    list.scrollTop = list.scrollHeight;
+    setTimeout(() => err.remove(), 5000);
+  }
+  function upload(files: File[]) {
+    if (!files.length) return;
+    if (!cfg) return flash("The chat is still connecting. Try again in a moment.");
+    if (files.length > 5) return flash("You can send up to 5 files at a time.");
+    const big = files.find((f) => f.size > MAX_BYTES);
+    if (big) return flash(`${big.name || "This file"} is larger than 16 MB.`);
+    // The server only accepts people it has seen act (see "human"): uploading is one.
+    if (!isHuman) {
+      isHuman = true;
+      socket?.emit("human");
+    }
+    const fd = new FormData();
+    fd.append("key", key!);
+    fd.append("clientId", clientId!);
+    const caption = input.value.trim();
+    if (caption) fd.append("body", caption);
+    for (const f of files) fd.append("files", f, f.name);
+
+    const row = el("div", "row me");
+    const box = el("div", "uploading");
+    const label = el("span", "", files.length > 1 ? `Sending ${files.length} files…` : `Sending ${files[0].name || "file"}…`);
+    const bar = el("i");
+    box.append(label, bar);
+    row.append(box);
+    list.append(row);
+    list.scrollTop = list.scrollHeight;
+    attach.disabled = true;
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${origin}/api/widget/upload`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) bar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
+    };
+    const done = (error?: string) => {
+      attach.disabled = false;
+      row.remove();
+      if (error) flash(error);
+      else if (caption) {
+        input.value = "";
+        input.style.height = "auto";
+      }
+    };
+    xhr.onload = () => {
+      let r: { error?: string } = {};
+      try {
+        r = JSON.parse(xhr.responseText);
+      } catch {}
+      done(xhr.status >= 200 && xhr.status < 300 ? undefined : r.error || "Couldn't send the file. Please try again.");
+    };
+    xhr.onerror = () => done("Couldn't send the file. Check your connection and try again.");
+    xhr.send(fd);
+  }
+  attach.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => {
+    upload(Array.from(fileInput.files ?? []));
+    fileInput.value = "";
+  });
+  // Paste a screenshot straight into the message box.
+  input.addEventListener("paste", (e) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!files.length) return;
+    e.preventDefault();
+    upload(files);
+  });
+  // Drag and drop onto the chat.
+  panel.addEventListener("dragover", (e) => {
+    if (!e.dataTransfer?.types.includes("Files")) return;
+    e.preventDefault();
+    panel.classList.add("dropping");
+  });
+  panel.addEventListener("dragleave", (e) => {
+    if (!panel.contains(e.relatedTarget as Node)) panel.classList.remove("dropping");
+  });
+  panel.addEventListener("drop", (e) => {
+    if (!e.dataTransfer?.files.length) return;
+    e.preventDefault();
+    panel.classList.remove("dropping");
+    upload(Array.from(e.dataTransfer.files));
   });
 
   // ---------------- Realtime ----------------

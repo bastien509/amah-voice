@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import type { TwilioCreds } from "@/server/twilio";
 
@@ -80,5 +81,49 @@ export async function aiBlocks(attachments: Attachment[]) {
     if (f.mime === "application/pdf") out.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data } });
     else out.push({ type: "image", source: { type: "base64", media_type: f.mime as "image/jpeg", data } });
   }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Signed links: let the chat widget (visitor) and WhatsApp open a file without a team login.
+// ---------------------------------------------------------------------------
+
+const mediaSecret = () => `amah-media:${process.env.JWT_SECRET || "dev-only-secret-change-me"}`;
+export const signMedia = (id: string) => createHmac("sha256", mediaSecret()).update(id).digest("base64url").slice(0, 32);
+export function verifyMedia(id: string, t: string | null) {
+  if (!t) return false;
+  const a = Buffer.from(signMedia(id));
+  const b = Buffer.from(t);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+export const publicMediaUrl = (base: string, id: string) => `${base.replace(/\/$/, "")}/api/media/${id}?t=${signMedia(id)}`;
+
+/** What customers and agents may send in the website chat: photos, videos and everyday documents. */
+const UPLOAD_OK =
+  /^(image\/(jpeg|png|gif|webp|heic|heif)|video\/(mp4|webm|quicktime|3gpp)|audio\/(mpeg|mp4|ogg|webm|wav|x-m4a|aac)|application\/(pdf|zip|x-zip-compressed|msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel|vnd\.ms-powerpoint)|text\/(plain|csv))$/;
+export const uploadAllowed = (mime: string) => UPLOAD_OK.test((mime || "").split(";")[0].trim().toLowerCase());
+
+/** Some browsers send no type for .heic, .docx and similar files: guess it from the name. */
+const BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", heif: "image/heif",
+  mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", m4a: "audio/mp4", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav",
+  pdf: "application/pdf", zip: "application/zip", txt: "text/plain", csv: "text/csv", doc: "application/msword", xls: "application/vnd.ms-excel", ppt: "application/vnd.ms-powerpoint",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+export const fileType = (f: { type: string; name: string }) => (f.type && f.type !== "application/octet-stream" ? f.type : BY_EXT[f.name.split(".").pop()?.toLowerCase() ?? ""] ?? f.type);
+
+/** Reads files from a multipart form and saves them. Throws a readable message on bad input. */
+export async function saveUploads(workspaceId: string, files: File[], max = 5): Promise<Attachment[]> {
+  if (files.length > max) throw new Error(`Up to ${max} files at a time.`);
+  if (files.reduce((n, f) => n + f.size, 0) > 48 * 1024 * 1024) throw new Error("These files are too large together (48 MB at most). Send them one at a time.");
+  for (const f of files) {
+    if (f.size > MAX_MEDIA_BYTES) throw new Error(`${f.name || "This file"} is larger than 16 MB.`);
+    if (!f.size) throw new Error(`${f.name || "This file"} is empty.`);
+    if (!uploadAllowed(fileType(f))) throw new Error(`${f.name || "This file"}: this type of file can't be sent. Photos, videos, PDF and Office documents work.`);
+  }
+  const out: Attachment[] = [];
+  for (const f of files) out.push(await saveMedia(workspaceId, Buffer.from(await f.arrayBuffer()), fileType(f), f.name));
   return out;
 }

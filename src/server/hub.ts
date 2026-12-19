@@ -7,7 +7,8 @@ import { pushToWorkspace } from "./push";
 import { recordUnanswered } from "./unanswered";
 import { isTwilioWa, sendMessenger, sendTikTok, sendWhatsApp, type ChannelSettings } from "./channels";
 import { sendTwilioWhatsApp, TwilioError, twilioErrorText } from "./twilio";
-import { attachmentLabel, type Attachment } from "@/server/media";
+import { attachmentLabel, publicMediaUrl, signMedia, type Attachment } from "@/server/media";
+import { SITE_URL } from "@/lib/site";
 
 const CHANNEL_NAME = { WEB: "the website", WHATSAPP: "WhatsApp", MESSENGER: "Messenger", TIKTOK: "TikTok", PHONE: "the phone" } as const;
 
@@ -66,7 +67,8 @@ export const msgDto = (m: Message & { user?: { name: string } | null }) => ({
   author: m.user?.name ?? null,
   body: m.body,
   card: m.card ?? null,
-  attachments: (m.attachments as Attachment[] | null) ?? [],
+  // `t` signs the file link so the chat widget can open it without a team login.
+  attachments: ((m.attachments as Attachment[] | null) ?? []).map((a) => ({ ...a, t: signMedia(a.id) })),
   createdAt: m.createdAt,
 });
 
@@ -218,10 +220,11 @@ async function runAi(workspaceId: string, conversationId: string, visitorId: str
 // ---------------------------------------------------------------------------
 // Outbound: agent, AI, automation or system writes into a conversation.
 // ---------------------------------------------------------------------------
-export async function postMessage(opts: { conversationId: string; senderType: SenderType; body: string; userId?: string }) {
-  const body = opts.body.trim().slice(0, 4000);
+export async function postMessage(opts: { conversationId: string; senderType: SenderType; body: string; userId?: string; attachments?: Attachment[] }) {
+  const files = opts.attachments ?? [];
+  const body = (opts.body.trim() || files.map(attachmentLabel).join("\n")).slice(0, 4000);
   const msg = await db.message.create({
-    data: { conversationId: opts.conversationId, senderType: opts.senderType, body, userId: opts.userId },
+    data: { conversationId: opts.conversationId, senderType: opts.senderType, body, userId: opts.userId, attachments: files.length ? (files as object[]) : undefined },
     include: { user: { select: { name: true } } },
   });
   const conv = await db.conversation.update({
@@ -244,7 +247,13 @@ export async function postMessage(opts: { conversationId: string; senderType: Se
 
   if (opts.senderType !== "SYSTEM") {
     if (conv.channel === "WEB") emitVisitor(conv.visitorId, "message", dto);
-    else await dispatchToChannel(conv.workspace, conv.channel, conv.visitor, body, conv.id);
+    else {
+      // Other channels get the files as signed links (WhatsApp, Messenger and TikTok open them in the browser).
+      const caption = opts.body.trim();
+      const links = files.map((f) => `${attachmentLabel(f)}: ${publicMediaUrl(SITE_URL, f.id)}`);
+      const text = !files.length ? body : conv.channel === "PHONE" ? caption : [caption, ...links].filter(Boolean).join("\n");
+      if (text) await dispatchToChannel(conv.workspace, conv.channel, conv.visitor, text, conv.id);
+    }
   }
   return msg;
 }

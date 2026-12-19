@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, BookmarkPlus, Bot, CheckCircle2, ChevronDown, Clock, Inbox, Loader2, Lock, PanelRight, PanelRightClose, RotateCcw, Search, Send, UserRound, FileText } from "lucide-react";
+import { ArrowLeft, BookmarkPlus, Bot, CheckCircle2, ChevronDown, Clock, Inbox, Loader2, Lock, PanelRight, PanelRightClose, Paperclip, RotateCcw, Search, Send, UserRound, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -186,6 +186,8 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState<{ question: string; answer: string } | null>(null);
   const [visitorTyping, setVisitorTyping] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -255,13 +257,22 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
     typingTimer.current = setTimeout(() => socket?.emit("typing", { conversationId: id, typing: false }), 1500);
   }
 
+  function addFiles(list: File[]) {
+    const big = list.find((f) => f.size > MAX_FILE);
+    if (big) return toast.error(`${big.name} is larger than 16 MB`);
+    if (files.length + list.length > 5) toast.error("Up to 5 files at a time");
+    setFiles((p) => [...p, ...list].slice(0, 5));
+  }
+
   async function send() {
     const body = text.trim();
-    if (!body || sending) return;
+    if ((!body && !files.length) || sending) return;
     setSending(true);
     try {
-      await api(`/api/conversations/${id}/messages`, { body: { body } });
+      if (files.length) await sendFiles(id, body, files);
+      else await api(`/api/conversations/${id}/messages`, { body: { body } });
       setText("");
+      setFiles([]);
       socket?.emit("typing", { conversationId: id, typing: false });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Message not sent");
@@ -379,7 +390,45 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
           <div className="mb-2">
             <CopilotBar conversationId={id} text={text} setText={setText} enabled={me.features.copilot} />
           </div>
-          <div className="flex items-end gap-2 rounded-xl border bg-background p-2 focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10">
+          <div
+            className="rounded-xl border bg-background p-2 focus-within:border-primary/50 focus-within:ring-3 focus-within:ring-primary/10 data-[drop=true]:border-primary data-[drop=true]:ring-3 data-[drop=true]:ring-primary/20"
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              e.currentTarget.dataset.drop = "true";
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) e.currentTarget.dataset.drop = "false";
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer.files.length) return;
+              e.preventDefault();
+              e.currentTarget.dataset.drop = "false";
+              addFiles(Array.from(e.dataTransfer.files));
+            }}
+          >
+            {files.length > 0 && (
+              <ul className="mb-2 flex flex-wrap gap-2" aria-label="Files to send">
+                {files.map((f, i) => (
+                  <PendingFile key={`${f.name}-${f.size}-${i}`} file={f} onRemove={() => setFiles((p) => p.filter((_, j) => j !== i))} />
+                ))}
+              </ul>
+            )}
+            <div className="flex items-end gap-2">
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              hidden
+              accept={ACCEPT}
+              onChange={(e) => {
+                addFiles(Array.from(e.target.files ?? []));
+                e.target.value = "";
+              }}
+            />
+            <Button type="button" variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => fileInput.current?.click()} disabled={sending} aria-label="Attach photos, videos or files" title="Attach photos, videos or files">
+              <Paperclip className="size-4" />
+            </Button>
             <Textarea
               value={text}
               onChange={(e) => onType(e.target.value)}
@@ -389,14 +438,21 @@ function Conversation({ id, onBack }: { id: string; onBack: () => void }) {
                   send();
                 }
               }}
+              onPaste={(e) => {
+                const pasted = Array.from(e.clipboardData.files);
+                if (!pasted.length) return;
+                e.preventDefault();
+                addFiles(pasted);
+              }}
               rows={1}
               placeholder={c.channel === "WEB" && !d.live && !v.email ? "Visitor is offline and left no email — they'll see it on their next visit" : "Write a reply… (Enter to send, Shift+Enter for a new line)"}
               className="max-h-40 min-h-9 flex-1 resize-none border-0 bg-transparent p-1.5 shadow-none focus-visible:ring-0"
               aria-label="Reply"
             />
-            <Button type="submit" size="icon" disabled={!text.trim() || sending} aria-label="Send">
+            <Button type="submit" size="icon" disabled={(!text.trim() && !files.length) || sending} aria-label="Send">
               {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             </Button>
+            </div>
           </div>
         </form>
       </section>
@@ -511,6 +567,56 @@ function MessageRow({ m, meId, onSave }: { m: MessageDto; meId: string; onSave?:
   );
 }
 
+const MAX_FILE = 16 * 1024 * 1024;
+const ACCEPT = "image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip";
+
+/** Sends a reply with files (multipart: the JSON api() helper can't carry them). */
+async function sendFiles(conversationId: string, body: string, files: File[]) {
+  const fd = new FormData();
+  if (body) fd.append("body", body);
+  for (const f of files) fd.append("files", f, f.name);
+  let r: Response;
+  try {
+    r = await fetch(`/api/conversations/${conversationId}/messages`, { method: "POST", body: fd, credentials: "same-origin" });
+  } catch {
+    throw new Error("You're offline or the server can't be reached. Check your connection and try again.");
+  }
+  const data = (await r.json().catch(() => ({}))) as { error?: string };
+  if (!r.ok) throw new Error(r.status === 413 ? "This file is too large to send." : (data.error ?? `Request failed (${r.status})`));
+}
+
+/** A file waiting in the composer: a thumbnail for photos, the name for everything else. */
+function PendingFile({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const [thumb, setThumb] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the object URL must be created and revoked with the effect
+    setThumb(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const size = file.size > 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+  return (
+    <li className="relative flex h-14 items-center gap-2 overflow-hidden rounded-lg border bg-muted/40 pr-8 text-sm">
+      {thumb ? (
+        // eslint-disable-next-line @next/next/no-img-element -- local preview of a file not uploaded yet
+        <img src={thumb} alt="" className="size-14 object-cover" />
+      ) : (
+        <span className="grid size-14 place-items-center bg-muted text-primary">
+          <FileText className="size-5" />
+        </span>
+      )}
+      <span className="max-w-40 min-w-0 py-1">
+        <span className="block truncate font-medium text-ink">{file.name}</span>
+        <span className="text-xs text-muted-foreground">{size}</span>
+      </span>
+      <button type="button" onClick={onRemove} className="absolute top-1 right-1 grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-ink" aria-label={`Remove ${file.name}`}>
+        <X className="size-3.5" />
+      </button>
+    </li>
+  );
+}
+
 /** "📷 Photo" / "📄 file.pdf" bodies are only labels for the inbox list: the file itself is shown. */
 const isFileLabel = (body: string) => /^((📷 Photo|🎤 Voice message|🎬 Video|📄 .+)\n?)+$/u.test(body.trim());
 
@@ -521,7 +627,7 @@ function AttachmentView({ a }: { a: NonNullable<MessageDto["attachments"]>[numbe
     return (
       <a href={src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl" title="Open full size">
         {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-protected file */}
-        <img src={src} alt="Photo sent by the customer" loading="lazy" className="block h-auto max-h-96 w-64 max-w-full bg-muted object-contain sm:w-72" />
+        <img src={src} alt={a.name || "Photo"} loading="lazy" className="block h-auto max-h-96 w-64 max-w-full bg-muted object-contain sm:w-72" />
       </a>
     );
   if (a.kind === "audio") return <audio controls preload="none" src={src} className="w-64 max-w-full" aria-label="Voice message" />;
