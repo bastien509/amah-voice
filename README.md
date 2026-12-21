@@ -121,4 +121,4 @@ The live platform runs at **https://live.amah.ai**. A test account, the phone nu
 
 ## License
 
-[MIT](./LICENSE) © 2026 Amah AI S.R.L.
+[MIT](./LICENSE) © 2026 Petit Sebastien
