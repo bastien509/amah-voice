@@ -80,18 +80,29 @@ export function summaryNote(i: Insights, duration: string) {
     .join("\n");
 }
 
+/**
+ * Whether every after-call result is in. Twilio stores the five results one by one, so the first
+ * announcement can come before all of them can be read.
+ */
+export const afterCallComplete = (i: Insights) => Boolean(i.summary && i.sentiment && i.task && i.invented && i.outcome);
+
 /** A live call that can react to Twilio's live analysis (Amah's VoiceSession). */
 export interface LiveCall {
   twilioAlert(reason: string): void;
 }
-const g = globalThis as unknown as { __tacLive?: Map<string, LiveCall> };
+const g = globalThis as unknown as { __tacLive?: Map<string, LiveCall>; __tacSettling?: Set<string>; __tacWritten?: Set<string> };
 /** Live Agent Connect calls by their Conversation Orchestrator conversation. */
 export const liveByConversation: Map<string, LiveCall> = (g.__tacLive ??= new Map());
+/** Conversations whose after-call results are still arriving, and those already written. */
+const settling: Set<string> = (g.__tacSettling ??= new Set());
+const written: Set<string> = (g.__tacWritten ??= new Set());
+const RETRIES = 6;
+const RETRY_MS = 5000;
 
 const mmss = (s: number) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 
 /** Twilio announced new results for a conversation: read them from Twilio and act on them. */
-export async function handleIntelligence(ws: Workspace, conversationId: string) {
+export async function handleIntelligence(ws: Workspace, conversationId: string, attempt = 0): Promise<void> {
   const c = voiceCreds(ws);
   const s = voiceSettings(ws.voice).agentConnect;
   if (!c || !s) return;
@@ -100,8 +111,18 @@ export async function handleIntelligence(ws: Workspace, conversationId: string) 
   if (i.watch && (i.watch.wantsHuman || i.watch.upset)) liveByConversation.get(conversationId)?.twilioAlert(i.watch.reason || (i.watch.wantsHuman ? "asked for a person" : "sounds upset"));
 
   if (!i.summary && !i.task && !i.outcome) return;
+  if (written.has(conversationId)) return;
+  // Wait for all five after-call results (one check every few seconds), then write once.
+  if (!afterCallComplete(i) && attempt < RETRIES) {
+    if (attempt === 0 && settling.has(conversationId)) return;
+    settling.add(conversationId);
+    setTimeout(() => void handleIntelligence(ws, conversationId, attempt + 1).catch((e) => console.warn("[intelligence]", e instanceof Error ? e.message : e)), RETRY_MS);
+    return;
+  }
+  settling.delete(conversationId);
   const call = await db.call.findFirst({ where: { twilioConversationId: conversationId, workspaceId: ws.id } });
   if (!call || (call.insights as { written?: boolean } | null)?.written) return;
+  written.add(conversationId);
   await db.call.update({
     where: { id: call.id },
     data: {

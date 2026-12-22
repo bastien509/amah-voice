@@ -1,7 +1,7 @@
 // npx tsx tests/intelligence.test.mts — Twilio Conversation Intelligence: setup, reading results, the inbox summary.
 process.env.JWT_SECRET ||= "unit-test";
 const { setupIntelligence, TWILIO_OPERATORS } = await import("../src/server/voice/conversations.ts");
-const { readInsights, summaryNote } = await import("../src/server/voice/intelligence.ts");
+const { afterCallComplete, readInsights, summaryNote } = await import("../src/server/voice/intelligence.ts");
 const { intelligenceToken, intelligenceUrl } = await import("../src/server/voice/twiml.ts");
 
 let fail = 0;
@@ -73,6 +73,8 @@ ok("our outcome and next step are read", i.outcome?.outcome === "answered" && i.
 ok("an outcome Twilio made up becomes 'other'", readInsights([r("op_outcome", { outcome: "refund", followUp: "" })], ids).outcome?.outcome === "other");
 ok("unknown or broken results are ignored", JSON.stringify(readInsights([r("op_other", { x: 1 }), r(TWILIO_OPERATORS.summary, null)], ids)) === "{}");
 
+ok("all five after-call results in: ready to write", afterCallComplete(i));
+ok("only summary and sentiment in yet (as on the first real call): wait for the rest", !afterCallComplete(readInsights(results.slice(0, 2), ids)));
 const note = summaryNote(i, "0m 45s");
 ok("the inbox summary says it comes from Twilio", note.startsWith("📋 Call summary · 0m 45s · Twilio Conversation Intelligence"));
 ok("…with the next step, the labels and the invented fact", note.includes("Next step: Send Sam the video guide.") && note.includes("Resolved · Positive caller · ⚠️ 1 possible invented fact") && note.includes("⚠️ Said the Pro plan is free."));
