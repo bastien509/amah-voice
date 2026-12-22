@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, Check, Copy, KeyRound, Languages, Loader2, Lock, PhoneCall, PhoneForwarded, PhoneIncoming, PhoneOutgoing, Sparkles } from "lucide-react";
+import { ArrowRight, Brain, Check, Copy, KeyRound, Languages, Loader2, Lock, PhoneCall, PhoneForwarded, PhoneIncoming, PhoneOutgoing, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -351,6 +351,7 @@ export function VoiceAgentSection() {
           </form>
 
           <div className="space-y-5">
+            {s.number && <AgentConnectCard settings={s} owner={owner} onChange={(next) => { setS(next); setD({ ...d, settings: next }); }} />}
             <TestCall disabled={!s.enabled || !owner} />
             <RecentCalls calls={d.calls} />
           </div>
@@ -577,6 +578,62 @@ function NumberCard({
           <div className={cn("h-full rounded-full", pct > 85 ? "bg-amber-500" : "bg-primary")} style={{ width: `${pct}%` }} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Twilio Agent Connect on or off. It acts at once (it sets things up in the owner's Twilio account),
+ * so it isn't part of the "Save phone agent" form.
+ */
+function AgentConnectCard({ settings, owner, onChange }: { settings: VoiceSettings; owner: boolean; onChange: (s: VoiceSettings) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const on = settings.engine === "tac";
+  async function turn(next: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ settings: VoiceSettings }>("/api/channels/voice/agent-connect", { method: "POST", body: { on: next } });
+      onChange(r.settings);
+      toast.success(next ? "Your agent now remembers customers" : "Twilio Agent Connect is off");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't change this");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-3 rounded-xl border p-4">
+      <label className="flex items-start justify-between gap-3">
+        <span className="space-y-1">
+          <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Brain className="size-4 text-primary" aria-hidden /> Remember every customer
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            Calls run through Twilio Agent Connect. Each call is kept in your Twilio Conversation Orchestrator, and your agent remembers each caller from their earlier calls and
+            texts with Twilio Conversation Memory.
+          </span>
+        </span>
+        <span className="flex items-center gap-2 pt-0.5">
+          {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Working" />}
+          <Switch checked={on} disabled={!owner || busy} onCheckedChange={(v) => void turn(v)} aria-label="Remember every customer with Twilio Agent Connect" />
+        </span>
+      </label>
+      {busy && !on && <p className="text-xs text-muted-foreground">Setting up memory in your Twilio account. This can take up to a minute.</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      {on && settings.agentConnect && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+          <dt>Memory store</dt>
+          <dd className="truncate font-mono">{settings.agentConnect.storeId}</dd>
+          <dt>Conversations</dt>
+          <dd className="truncate font-mono">{settings.agentConnect.configurationId}</dd>
+        </dl>
+      )}
     </div>
   );
 }
