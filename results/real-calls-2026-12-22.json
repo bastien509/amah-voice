@@ -1,0 +1,595 @@
+{
+ "madeAt": "2026-12-22T03:24:50.860Z",
+ "business": "Petiht",
+ "businessNumber": "+17655178538",
+ "twilio": {
+  "memoryStore": "mem_store_01madsvtf0fhqr4y61kavhf686",
+  "conversationConfiguration": "conv_configuration_01madsvy2vfs9v316mxzf0yw6p",
+  "intelligenceConfiguration": "intelligence_configuration_01madvj6ezfbkbw0hx122t9t6y"
+ },
+ "calls": [
+  {
+   "callSid": "CA89b49035b2190198a99806eb6a716e9c",
+   "startedAt": "2026-12-22T02:49:31.038Z",
+   "durationSec": 45,
+   "outcome": "answered",
+   "insights": null,
+   "inbox": [
+    {
+     "at": "2026-12-22T02:49:31.042Z",
+     "from": "SYSTEM",
+     "text": "📞 Incoming call from Sam (+1 ··· ··· ····)"
+    },
+    {
+     "at": "2026-12-22T02:49:39.063Z",
+     "from": "VISITOR",
+     "text": "Hi."
+    },
+    {
+     "at": "2026-12-22T02:49:39.728Z",
+     "from": "AI",
+     "text": "Hi Sam, good to hear from you. What can… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:49:40.372Z",
+     "from": "VISITOR",
+     "text": "My name is Sam."
+    },
+    {
+     "at": "2026-12-22T02:49:40.943Z",
+     "from": "AI",
+     "text": "Nice to meet you, Sam. I'll save your name so the team knows who called… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:49:45.317Z",
+     "from": "VISITOR",
+     "text": "I am a teacher in Boston, and I want to make short videos and prayer for my students."
+    },
+    {
+     "at": "2026-12-22T02:49:45.857Z",
+     "from": "AI",
+     "text": "Hello Sam, nice to meet you! That sounds like a great use for… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:49:47.063Z",
+     "from": "VISITOR",
+     "text": "Can I do that with petite?"
+    },
+    {
+     "at": "2026-12-22T02:49:48.239Z",
+     "from": "AI",
+     "text": "Hi Sam, nice to meet you! Yes, you can make short videos with Petiht. Our Video Kreyol tool lets you write a scene in Kreyòl, French or English and generate a clip, and you can make 5, 8 or 10 second videos. Videos use AI credits, and the app shows how many before you generate.\n\nFor a teacher, the Free plan is a good start since it costs nothing, and you buy credits only when you need them. Do you want to make videos regularly, or just now and then?"
+    },
+    {
+     "at": "2026-12-22T02:50:07.456Z",
+     "from": "VISITOR",
+     "text": "I will try it this weekend."
+    },
+    {
+     "at": "2026-12-22T02:50:08.079Z",
+     "from": "AI",
+     "text": "That sounds great, Sam! Would you like me to text you the link to get… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:50:09.283Z",
+     "from": "VISITOR",
+     "text": "Thank you. Goodbye."
+    },
+    {
+     "at": "2026-12-22T02:50:10.119Z",
+     "from": "AI",
+     "text": "You're welcome, Sam! Enjoy creating with Petiht this weekend. Goodbye!"
+    },
+    {
+     "at": "2026-12-22T02:50:17.281Z",
+     "from": "SYSTEM",
+     "text": "📋 Call summary · 0m 45s\nSam, a teacher in Boston, called to ask whether Petiht can help make short videos and prayers for students. The agent explained the Video Kreyol tool (5, 8, or 10 second clips in Kreyòl, French, or English) and the free plan. Sam plans to try it this weekend and ended the call before accepting the offered text with the link.\nNext step: Send Sam the Petiht link by text to +1 ··· ··· ···· so they can start trying it this weekend."
+    }
+   ],
+   "twilio": {
+    "conversation": {
+     "id": "conv_conversation_01madtevbeeh5bh6h4tj7d3d02",
+     "status": "CLOSED",
+     "createdAt": "2026-12-22T02:49:30Z",
+     "configurationId": "conv_configuration_01madsvy2vfs9v316mxzf0yw6p"
+    },
+    "communications": 9,
+    "intelligence": []
+   }
+  },
+  {
+   "callSid": "CAbd43a771140e63f7cb49b590959eddc6",
+   "startedAt": "2026-12-22T02:51:02.016Z",
+   "durationSec": 39,
+   "outcome": "answered",
+   "insights": null,
+   "inbox": [
+    {
+     "at": "2026-12-22T02:51:02.029Z",
+     "from": "SYSTEM",
+     "text": "📞 Incoming call from Sam (+1 ··· ··· ····)"
+    },
+    {
+     "at": "2026-12-22T02:51:11.185Z",
+     "from": "SYSTEM",
+     "text": "🧠 Remembered from earlier calls and messages (Twilio Conversation Memory): 4 facts, 1 summaries"
+    },
+    {
+     "at": "2026-12-22T02:51:11.185Z",
+     "from": "VISITOR",
+     "text": "Hi. It is me again."
+    },
+    {
+     "at": "2026-12-22T02:51:11.796Z",
+     "from": "AI",
+     "text": "Hi Sam, good to hear from you again! Are you planning to try the short video… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:51:13.122Z",
+     "from": "VISITOR",
+     "text": "Do you remember what I do for work?"
+    },
+    {
+     "at": "2026-12-22T02:51:13.813Z",
+     "from": "AI",
+     "text": "Hi Sam, good to hear from you again! Yes, you're a teacher in Boston, and you wanted to make short videos for your students. Is that still what you're working on?"
+    },
+    {
+     "at": "2026-12-22T02:51:14.454Z",
+     "from": "VISITOR",
+     "text": "What I wanted to make?"
+    },
+    {
+     "at": "2026-12-22T02:51:15.236Z",
+     "from": "AI",
+     "text": "Yes, Sam! You're a teacher in Boston, and you wanted to make short videos for your students. You also mentioned trying our Video Kreyol tool this weekend. Would you like me to walk you through how it works?"
+    },
+    {
+     "at": "2026-12-22T02:51:31.938Z",
+     "from": "VISITOR",
+     "text": "Yes. Exactly."
+    },
+    {
+     "at": "2026-12-22T02:51:32.951Z",
+     "from": "AI",
+     "text": "Great… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:51:32.952Z",
+     "from": "VISITOR",
+     "text": "Thank you."
+    },
+    {
+     "at": "2026-12-22T02:51:33.555Z",
+     "from": "AI",
+     "text": " you on… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T02:51:33.929Z",
+     "from": "VISITOR",
+     "text": "Goodbye."
+    },
+    {
+     "at": "2026-12-22T02:51:34.771Z",
+     "from": "AI",
+     "text": "You're welcome, Sam! Good luck with your videos for your students. Goodbye!"
+    },
+    {
+     "at": "2026-12-22T02:51:42.017Z",
+     "from": "SYSTEM",
+     "text": "📋 Call summary · 0m 39s\nSam, a Boston teacher who has called before, phoned to check whether the assistant remembered their work and plans to make short student videos. The assistant recalled these details and offered a walkthrough of the Video Kreyol tool, which Sam accepted before ending the call without a walkthrough actually being given.\nNext step: Consider a callback or message to Sam to walk through the Video Kreyol tool, since the walkthrough was offered and accepted but the call ended before it was delivered."
+    }
+   ],
+   "twilio": {
+    "conversation": {
+     "id": "conv_conversation_01madthm5yfq2v83rxfwjscyxe",
+     "status": "CLOSED",
+     "createdAt": "2026-12-22T02:51:01Z",
+     "configurationId": "conv_configuration_01madsvy2vfs9v316mxzf0yw6p"
+    },
+    "communications": 12,
+    "intelligence": []
+   }
+  },
+  {
+   "callSid": "CAc4ddff9d6a2f2e7a6103f34c25dc194a",
+   "startedAt": "2026-12-22T03:11:57.041Z",
+   "durationSec": 40,
+   "outcome": "message",
+   "insights": {
+    "task": {
+     "label": "UNRESOLVED",
+     "reason": "The agent said the plans are monthly but admitted it did not know whether annual billing was available, so Sam’s question was left unanswered."
+    },
+    "source": "twilio-conversation-intelligence",
+    "written": true,
+    "followUp": "Confirm whether a yearly billing option is available for the Pro plan and let Sam know.",
+    "invented": {
+     "count": 0,
+     "evidence": []
+    },
+    "sentiment": "neutral"
+   },
+   "inbox": [
+    {
+     "at": "2026-12-22T03:11:57.045Z",
+     "from": "SYSTEM",
+     "text": "📞 Incoming call from Sam (+1 ··· ··· ····)"
+    },
+    {
+     "at": "2026-12-22T03:12:06.196Z",
+     "from": "SYSTEM",
+     "text": "🧠 Remembered from earlier calls and messages (Twilio Conversation Memory): 6 facts, 3 summaries"
+    },
+    {
+     "at": "2026-12-22T03:12:06.196Z",
+     "from": "VISITOR",
+     "text": "Hi. It is Sam."
+    },
+    {
+     "at": "2026-12-22T03:12:07.103Z",
+     "from": "AI",
+     "text": "Hi Sam, good to hear from you again! What can I help you with today?"
+    },
+    {
+     "at": "2026-12-22T03:12:09.174Z",
+     "from": "VISITOR",
+     "text": "Can I pay for the pro plan once a year instead of every month?"
+    },
+    {
+     "at": "2026-12-22T03:12:10.265Z",
+     "from": "AI",
+     "text": "I'm sorry, Sam, but I don't have information about yearly billing. Our Pro plans are monthly: Welcome to Petiht is twelve ninety-nine a month with 800 AI credits, and More Video Generation is twenty-four ninety-nine a month with 2,000 AI credits. Would you like me to take a message so the team can confirm whether a yearly option is available?"
+    },
+    {
+     "at": "2026-12-22T03:12:46.067Z",
+     "from": "SYSTEM",
+     "text": "📋 Call summary · 0m 40s · Twilio Conversation Intelligence\nThe customer asked whether the Pro plan can be paid for annually instead of monthly. The representative could not confirm whether yearly billing is available and offered to pass the question to the team. The listed monthly plans are Welcome to Petiht at $12.99 with 800 AI credits and More Video Generation at $24.99 with 2,000 AI credits.\nNext step: Confirm whether a yearly billing option is available for the Pro plan and let Sam know.\nNot resolved · Neutral caller · No invented facts"
+    }
+   ],
+   "twilio": {
+    "conversation": {
+     "id": "conv_conversation_01madvqxt4fd1tr2maf78z8s8v",
+     "status": "CLOSED",
+     "createdAt": "2026-12-22T03:11:56Z",
+     "configurationId": "conv_configuration_01madsvy2vfs9v316mxzf0yw6p"
+    },
+    "communications": 4,
+    "intelligence": [
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:12:08Z",
+      "result": {
+       "reason": "",
+       "upset": false,
+       "wantsHuman": false
+      }
+     },
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:12:34Z",
+      "result": {
+       "reason": "",
+       "upset": false,
+       "wantsHuman": false
+      }
+     },
+     {
+      "operator": "Twilio Task Completion",
+      "at": "2026-12-22T03:12:40Z",
+      "result": {
+       "label": "UNRESOLVED",
+       "reason": "The agent said the plans are monthly but admitted it did not know whether annual billing was available, so Sam’s question was left unanswered."
+      }
+     },
+     {
+      "operator": "Twilio Hallucination Detection",
+      "at": "2026-12-22T03:12:40Z",
+      "result": {
+       "hallucination_count": 0,
+       "hallucination_detected": false,
+       "hallucinations": []
+      }
+     },
+     {
+      "operator": "Amah call outcome",
+      "at": "2026-12-22T03:12:40Z",
+      "result": {
+       "followUp": "Confirm whether a yearly billing option is available for the Pro plan and let Sam know.",
+       "outcome": "message"
+      }
+     },
+     {
+      "operator": "Twilio Summary",
+      "at": "2026-12-22T03:12:40Z",
+      "result": {
+       "text": "The customer asked whether the Pro plan can be paid for annually instead of monthly. The representative could not confirm whether yearly billing is available and offered to pass the question to the team. The listed monthly plans are Welcome to Petiht at $12.99 with 800 AI credits and More Video Generation at $24.99 with 2,000 AI credits."
+      }
+     },
+     {
+      "operator": "Twilio Sentiment",
+      "at": "2026-12-22T03:12:40Z",
+      "result": {
+       "label": "neutral"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "callSid": "CA542297140adac27e03fa27c471bde40b",
+   "startedAt": "2026-12-22T03:13:37.802Z",
+   "durationSec": 55,
+   "outcome": "callback",
+   "insights": {
+    "task": {
+     "label": "ESCALATED",
+     "reason": "The agent marked the payment issue urgent and notified the team to call the customer back, handing the task off to a human."
+    },
+    "source": "twilio-conversation-intelligence",
+    "written": true,
+    "followUp": "Call Sam back urgently about the failed card payments and credit purchase issue.",
+    "invented": {
+     "count": 0,
+     "evidence": []
+    },
+    "sentiment": "negative"
+   },
+   "inbox": [
+    {
+     "at": "2026-12-22T03:13:37.804Z",
+     "from": "SYSTEM",
+     "text": "📞 Incoming call from Sam (+1 ··· ··· ····)"
+    },
+    {
+     "at": "2026-12-22T03:13:45.935Z",
+     "from": "VISITOR",
+     "text": "Hi."
+    },
+    {
+     "at": "2026-12-22T03:13:45.935Z",
+     "from": "SYSTEM",
+     "text": "🧠 Remembered from earlier calls and messages (Twilio Conversation Memory): 7 facts, 4 summaries"
+    },
+    {
+     "at": "2026-12-22T03:13:46.679Z",
+     "from": "AI",
+     "text": "Hi Sam, good to hear from you again! What can I help you with today?"
+    },
+    {
+     "at": "2026-12-22T03:13:49.212Z",
+     "from": "VISITOR",
+     "text": "I tried to buy credits 3 times, and my card keeps failing."
+    },
+    {
+     "at": "2026-12-22T03:13:50.217Z",
+     "from": "AI",
+     "text": "I'm sorry about that, Sam. Card payment problems need a person to look into them, so I'll take a message for the team right away. Could you tell me the best callback number, or should I use the number you're calling from?"
+    },
+    {
+     "at": "2026-12-22T03:14:04.753Z",
+     "from": "VISITOR",
+     "text": "This is really frustrating."
+    },
+    {
+     "at": "2026-12-22T03:14:05.670Z",
+     "from": "AI",
+     "text": "I understand, Sam, and I'm sorry for the trouble. I'll flag this as urgent so the team can help you qu… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T03:14:06.333Z",
+     "from": "VISITOR",
+     "text": "You are not helping me."
+    },
+    {
+     "at": "2026-12-22T03:14:07.146Z",
+     "from": "AI",
+     "text": "I understand, Sam, and I'm sorry this has been so frustrating. I want to get this to the right person quickly. I'll mark your… (interrupted)"
+    },
+    {
+     "at": "2026-12-22T03:14:08.891Z",
+     "from": "VISITOR",
+     "text": "I want to talk to a real person right now."
+    },
+    {
+     "at": "2026-12-22T03:14:08.912Z",
+     "from": "SYSTEM",
+     "text": "⚠️ Twilio Conversation Intelligence: card keeps failing"
+    },
+    {
+     "at": "2026-12-22T03:14:09.917Z",
+     "from": "AI",
+     "text": "I understand, Sam, and I'm sorry this has been so frustrating. Nobody is available for live calls right now, so I'll mark this as urgent and have the team call you back. Should I use the number you're calling from?"
+    },
+    {
+     "at": "2026-12-22T03:14:25.743Z",
+     "from": "VISITOR",
+     "text": "Fine."
+    },
+    {
+     "at": "2026-12-22T03:14:27.115Z",
+     "from": "SYSTEM",
+     "text": "🔴 Urgent message from the caller\nSam tried to buy AI credits three times and the card keeps failing. Sam is frustrated and wants to speak with a real person as soon as possible."
+    },
+    {
+     "at": "2026-12-22T03:14:28.141Z",
+     "from": "AI",
+     "text": "Thanks, Sam. Your message is marked urgent and the team has been notified, so someone will call you back at this number. If you'd rather, you can also email admin at petiht dot com with your receipt. Is there anything else I can help with while you wait?"
+    },
+    {
+     "at": "2026-12-22T03:14:28.148Z",
+     "from": "VISITOR",
+     "text": "Goodbye."
+    },
+    {
+     "at": "2026-12-22T03:14:29.050Z",
+     "from": "AI",
+     "text": "Goodbye, Sam, and thanks for your patience. Someone from the team will be in touch soon."
+    },
+    {
+     "at": "2026-12-22T03:14:41.326Z",
+     "from": "SYSTEM",
+     "text": "📋 Call summary · 0m 55s · Twilio Conversation Intelligence\nThe customer reported that 3 attempts to buy credits failed because the card payment would not go through. They were frustrated and requested to speak with a live person immediately, but no one was available for calls. The agent marked the message urgent and notified the team to call back using the number the customer was calling from.\nNext step: Call Sam back urgently about the failed card payments and credit purchase issue.\nHanded to a person · Negative caller · No invented facts"
+    }
+   ],
+   "twilio": {
+    "conversation": {
+     "id": "conv_conversation_01madvv08rfnganhh1dw3ejs7z",
+     "status": "CLOSED",
+     "createdAt": "2026-12-22T03:13:37Z",
+     "configurationId": "conv_configuration_01madsvy2vfs9v316mxzf0yw6p"
+    },
+    "communications": 11,
+    "intelligence": [
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:13:47Z",
+      "result": {
+       "reason": "",
+       "upset": false,
+       "wantsHuman": false
+      }
+     },
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:14:04Z",
+      "result": {
+       "reason": "card keeps failing",
+       "upset": true,
+       "wantsHuman": false
+      }
+     },
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:14:08Z",
+      "result": {
+       "reason": "Customer says \"This is really frustrating\" and \"You are not helping me\"",
+       "upset": true,
+       "wantsHuman": false
+      }
+     },
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:14:25Z",
+      "result": {
+       "reason": "wants a real person right now; says not helping and frustrating",
+       "upset": true,
+       "wantsHuman": true
+      }
+     },
+     {
+      "operator": "Amah wants-a-person (live)",
+      "at": "2026-12-22T03:14:28Z",
+      "result": {
+       "reason": "wants a real person right now; says not helping and frustrating",
+       "upset": true,
+       "wantsHuman": true
+      }
+     },
+     {
+      "operator": "Twilio Hallucination Detection",
+      "at": "2026-12-22T03:14:35Z",
+      "result": {
+       "hallucination_count": 0,
+       "hallucination_detected": false,
+       "hallucinations": []
+      }
+     },
+     {
+      "operator": "Twilio Task Completion",
+      "at": "2026-12-22T03:14:35Z",
+      "result": {
+       "label": "ESCALATED",
+       "reason": "The agent marked the payment issue urgent and notified the team to call the customer back, handing the task off to a human."
+      }
+     },
+     {
+      "operator": "Twilio Summary",
+      "at": "2026-12-22T03:14:35Z",
+      "result": {
+       "text": "The customer reported that 3 attempts to buy credits failed because the card payment would not go through. They were frustrated and requested to speak with a live person immediately, but no one was available for calls. The agent marked the message urgent and notified the team to call back using the number the customer was calling from."
+      }
+     },
+     {
+      "operator": "Twilio Sentiment",
+      "at": "2026-12-22T03:14:35Z",
+      "result": {
+       "label": "negative"
+      }
+     },
+     {
+      "operator": "Amah call outcome",
+      "at": "2026-12-22T03:14:35Z",
+      "result": {
+       "followUp": "Call Sam back urgently about the failed card payments and credit purchase issue.",
+       "outcome": "callback"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "memory": {
+  "profile": "mem_profile_01madswbfmejt8xfkdeb4a3khv",
+  "observations": [
+   {
+    "content": "Attempted to purchase credits three times, but the card payment failed each time",
+    "occurredAt": "2026-12-22T03:14:32Z"
+   },
+   {
+    "content": "Requested an urgent callback from a real person regarding the failed card payments",
+    "occurredAt": "2026-12-22T03:14:32Z"
+   },
+   {
+    "content": "Name is Sam",
+    "occurredAt": "2026-12-22T03:12:32Z"
+   },
+   {
+    "content": "Interested in paying for the Petiht Pro plan annually instead of monthly",
+    "occurredAt": "2026-12-22T03:12:32Z"
+   },
+   {
+    "content": "Asked about the pricing and AI credit allowances of Petiht's Pro plans.",
+    "occurredAt": "2026-12-22T03:09:36Z"
+   },
+   {
+    "content": "Plans to try the Video Kreyol tool",
+    "occurredAt": "2026-12-22T02:51:39Z"
+   },
+   {
+    "content": "Works as a teacher in Boston",
+    "occurredAt": "2026-12-22T02:51:39Z"
+   },
+   {
+    "content": "Wants to create short videos for students",
+    "occurredAt": "2026-12-22T02:51:39Z"
+   },
+   {
+    "content": "Plans to try Petiht's short-video creation tool on 2026-12-26",
+    "occurredAt": "2026-12-22T02:50:14Z"
+   }
+  ],
+  "summaries": [
+   {
+    "content": "The customer reported that three attempts to purchase credits failed because the card payment was declined and requested immediate assistance from a live representative. The AI agent explained that no live-call staff were available, marked the issue as urgent, and notified the team. A callback was to be made using the number the customer was calling from.",
+    "occurredAt": "2026-12-22T03:14:32Z"
+   },
+   {
+    "content": "Sam asked whether Petiht’s Pro plan could be paid annually instead of monthly. The agent stated that yearly billing information was unavailable and described the current monthly options: Welcome to Petiht at $12.99 per month with 800 AI credits, and More Video Generation at $24.99 per month with 2,000 AI credits. The agent offered to take a message so the team could confirm whether an annual billing option is available.",
+    "occurredAt": "2026-12-22T03:12:32Z"
+   },
+   {
+    "content": "The customer asked about Petiht Pro plan pricing and the number of included AI credits. The agent explained that Welcome to Petiht costs $12.99 per month with 800 AI credits, while More Video Generation costs $24.99 per month with 2,000 AI credits. The credits are shared across video and image tools.",
+    "occurredAt": "2026-12-22T03:09:36Z"
+   },
+   {
+    "content": "The conversation concerned the customer’s plan to create short videos for students using the Video Kreyol tool. The agent confirmed this intended use and offered to explain how the tool works, but no walkthrough or additional action was completed.",
+    "occurredAt": "2026-12-22T02:51:39Z"
+   },
+   {
+    "content": "Sam asked whether Petiht could be used to create short videos and prayers for students. The agent explained that Petiht’s Video Kreyol tool can generate 5-, 8-, or 10-second clips from scene descriptions written in Kreyòl, French, or English, using AI credits. Sam planned to try the tool this weekend.",
+    "occurredAt": "2026-12-22T02:50:14Z"
+   }
+  ]
+ }
+}
