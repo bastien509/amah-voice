@@ -9,6 +9,9 @@ import { pushToWorkspace } from "@/server/push";
 import { sendTwilioTemplate, sendTwilioWhatsApp, twilioErrorText, TwilioError } from "@/server/twilio";
 import type { VoiceSession } from "./session";
 import { createPaymentLink, money, showCard } from "@/server/payments";
+import { pricesIn, refusal, sameSite, type GuardContext } from "./guard";
+
+export { sameSite };
 
 export interface ToolContext {
   session: VoiceSession;
@@ -178,8 +181,27 @@ const KIND_LABEL = { order: "🛒 Order", booking: "📅 Booking request", quote
 const ok = (id: string, content: string): Anthropic.ToolResultBlockParam => ({ type: "tool_result", tool_use_id: id, content });
 const err = (id: string, content: string): Anthropic.ToolResultBlockParam => ({ type: "tool_result", tool_use_id: id, content, is_error: true });
 
+/** What the checks in guard.ts need to know about this call. */
+export function guardContext(session: VoiceSession): GuardContext {
+  const ws = session.workspace;
+  const knowledge = [...(ws.knowledge ?? []).map((k) => `${k.title}\n${k.content}`), session.settings.instructions].join("\n");
+  return {
+    website: ws.websiteUrl ?? "",
+    maxPaymentAmount: session.settings.maxPaymentAmount,
+    transferTo: session.settings.transferTo,
+    knownPrices: pricesIn(knowledge),
+    paymentLinkUrl: session.paymentLink?.url,
+  };
+}
+
 export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
   const ws = session.workspace;
+  // The AI suggests; the code decides. Nothing happens if a check refuses.
+  const refused = refusal(use.name, use.input, guardContext(session));
+  if (refused) {
+    void session.note(`🛡️ Blocked: the agent tried ${use.name.replace(/_/g, " ")}. ${refused}`);
+    return err(use.id, refused);
+  }
   try {
     switch (use.name) {
       case "create_request": {
@@ -226,7 +248,7 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
       }
       case "transfer_to_human": {
         const p = Transfer.safeParse(use.input);
-        if (!p.success || !session.settings.transferTo) return err(use.id, "Transfer isn't available. Offer to take a message instead.");
+        if (!p.success) return err(use.id, "Transfer isn't available. Offer to take a message instead.");
         await session.note(`↪️ Transferring the caller to ${session.settings.transferTo}\n${p.data.summary}`);
         session.outcome = "transferred";
         session.endSoon({ action: "transfer", summary: p.data.summary, reason: p.data.reason ?? "" }, session.turn?.spoken ?? "");
@@ -245,10 +267,7 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
         const p = ShowCard.safeParse(use.input);
         if (!p.success) return err(use.id, "Give the card a short title.");
         let button: { label: string; url: string } | undefined;
-        if (p.data.url) {
-          if (!sameSite(p.data.url, s(session))) return err(use.id, "Buttons can only open pages of the business website. Show the card without a link.");
-          button = { label: p.data.button_label || "Open", url: p.data.url };
-        }
+        if (p.data.url) button = { label: p.data.button_label || "Open", url: p.data.url };
         await showCard({
           workspaceId: ws.id,
           conversationId: session.conversation.id,
@@ -260,10 +279,6 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
       case "create_payment_link": {
         const p = PayLink.safeParse(use.input);
         if (!p.success) return err(use.id, "List each item with a quantity and a unit price from the business knowledge.");
-        const total = p.data.items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
-        if (total > session.settings.maxPaymentAmount) {
-          return err(use.id, `That total is above what you can bill by phone (${session.settings.maxPaymentAmount}). Offer to have the team follow up, and take a message.`);
-        }
         const link = await createPaymentLink({
           workspace: ws,
           conversationId: session.conversation.id,
@@ -298,8 +313,6 @@ export async function runTool({ session }: ToolContext, use: Anthropic.ToolUseBl
   }
 }
 
-const s = (session: VoiceSession) => session.workspace.websiteUrl ?? "";
-
 const PAY_WORDS = /\b(pay|paid|payment|invoice|checkout|link|pa[yi]er|paiement|facture|lien|pago|pagar|factura|enlace|pagamento|fatura)\b/i;
 
 /**
@@ -313,17 +326,6 @@ export function withPaymentLink(message: string, link: { number: number; url: st
   return `${message.trimEnd()}\n\nPay securely (invoice #${link.number}, ${link.total}): ${link.url}`;
 }
 
-/** Card buttons may only open the business's own website (or its subdomains). */
-export function sameSite(url: string, website: string) {
-  try {
-    const u = new URL(url);
-    const site = new URL(website.startsWith("http") ? website : `https://${website}`).hostname.replace(/^www\./, "");
-    const host = u.hostname.replace(/^www\./, "");
-    return u.protocol === "https:" && (host === site || host.endsWith(`.${site}`));
-  } catch {
-    return false;
-  }
-}
 
 function callerNumber(s: VoiceSession) {
   return s.direction === "outbound" ? s.to : s.from;
