@@ -10,7 +10,7 @@
     "start": "NODE_ENV=production tsx server.ts",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/voice.test.mts && tsx tests/twilio.test.mts && tsx tests/config-crypto.test.mts && tsx tests/normalize.test.mts && tsx tests/patterns.test.mts && tsx tests/media.test.mts",
+    "test": "tsx tests/voice.test.mts && tsx tests/tac.test.mts && tsx tests/twilio.test.mts && tsx tests/config-crypto.test.mts && tsx tests/normalize.test.mts && tsx tests/patterns.test.mts && tsx tests/media.test.mts",
     "test:e2e": "tsx tests/e2e.mts"
   },
   "dependencies": {
