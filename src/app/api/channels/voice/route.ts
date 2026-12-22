@@ -16,7 +16,7 @@ export const GET = authed(async (_req, { workspace }) => {
     where: { workspaceId: workspace.id },
     orderBy: { startedAt: "desc" },
     take: 8,
-    select: { id: true, direction: true, fromNumber: true, toNumber: true, startedAt: true, durationSec: true, outcome: true, summary: true, status: true, conversationId: true },
+    select: { id: true, direction: true, fromNumber: true, toNumber: true, startedAt: true, durationSec: true, outcome: true, summary: true, status: true, conversationId: true, insights: true },
   });
   return json({
     allowed: plan.voiceMinutes > 0,

@@ -26,6 +26,8 @@ interface CallRow {
   summary: string | null;
   status: string;
   conversationId: string | null;
+  /** What Twilio Conversation Intelligence found (Agent Connect calls). */
+  insights: { sentiment?: string | null; task?: { label: string } | null; invented?: { count: number } | null } | null;
 }
 interface VoiceRes {
   allowed: boolean;
@@ -672,6 +674,28 @@ function TestCall({ disabled }: { disabled: boolean }) {
   );
 }
 
+const TASK: Record<string, string> = { RESOLVED: "Resolved", UNRESOLVED: "Not resolved", ESCALATED: "Handed to a person", AGENT_DECLINED: "Declined" };
+
+/** What Twilio Conversation Intelligence found in a call, as small labels. */
+function TwilioFindings({ i }: { i: NonNullable<CallRow["insights"]> }) {
+  const chips = [
+    i.task ? { text: TASK[i.task.label] ?? i.task.label, warn: i.task.label !== "RESOLVED" } : null,
+    i.sentiment ? { text: `${i.sentiment[0].toUpperCase()}${i.sentiment.slice(1)}`, warn: i.sentiment === "negative" } : null,
+    i.invented ? { text: i.invented.count ? `${i.invented.count} possible invented ${i.invented.count === 1 ? "fact" : "facts"}` : "No invented facts", warn: i.invented.count > 0 } : null,
+  ].filter((x): x is { text: string; warn: boolean } => x !== null);
+  if (!chips.length) return null;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" title="Found by Twilio Conversation Intelligence">
+      {chips.map((c) => (
+        <span key={c.text} className={cn("rounded px-1.5 py-0.5", c.warn ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800")}>
+          {c.text}
+        </span>
+      ))}
+      <span className="text-muted-foreground">· Twilio</span>
+    </span>
+  );
+}
+
 function RecentCalls({ calls }: { calls: CallRow[] }) {
   return (
     <div className="rounded-xl border">
@@ -695,6 +719,7 @@ function RecentCalls({ calls }: { calls: CallRow[] }) {
                       {c.outcome && <span className="rounded bg-violet-50 px-1.5 py-0.5 font-medium text-violet-700">{OUTCOME[c.outcome] ?? c.outcome}</span>}
                       {fmtDuration(c.durationSec)}
                     </span>
+                    {c.insights && <TwilioFindings i={c.insights} />}
                     {c.summary && <span className="mt-1 line-clamp-2 block text-xs text-ink/80">{c.summary}</span>}
                   </span>
                   <ArrowRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
