@@ -2,7 +2,7 @@
 
 **Amah Voice** gives any online seller an AI receptionist that answers the phone, calls website visitors back in seconds, and hands the call to a human when needed — all from the same one-line chat widget they already paste into their site.
 
-It is part of **[Amah Live](https://live.amah.ai)**, a live-chat and customer-messaging platform for small businesses (website chat, live visitor tracking, WhatsApp, Messenger and an AI agent in one inbox). Amah Voice adds the phone, powered by **Twilio Conversation Relay** and **Claude**.
+It is part of **[Amah Live](https://live.amah.ai)**, a live-chat and customer-messaging platform for small businesses (website chat, live visitor tracking, WhatsApp, Messenger and an AI agent in one inbox). Amah Voice adds the phone, powered by **Twilio Agent Connect**, **Conversation Relay** and Twilio's Conversations suite (**Conversation Orchestrator, Conversation Memory, Conversation Intelligence**), with **Claude** as the agent.
 
 > Built for the Twilio Voice AI Hackathon — **Track 1: The Voice AI Agent**.
 
@@ -15,12 +15,14 @@ Small businesses lose customers every time the phone rings and nobody answers: t
 ## What Amah Voice does
 
 - **Answers your business number 24/7** with a natural voice that handles interruptions, and switches automatically between **English, French, Spanish and Portuguese** to match the caller.
+- **Remembers every customer.** Calls run through **Twilio Agent Connect**: each one is kept in the business's **Conversation Orchestrator**, and **Conversation Memory** turns it into facts about the caller. On the next call the agent already knows them. From a real call: *"Yes, you're a teacher in Boston, and you wanted to make short videos for your students."*
+- **Twilio watches every call.** **Conversation Intelligence** listens live and alerts the team the moment a caller wants a person. After the call it writes the summary, says whether the request was resolved, reads the caller's sentiment, and checks that the agent invented nothing (Twilio's Hallucination Detection).
 - **"Call me" from the website.** A visitor taps *Talk to us by phone* in the chat widget, types their number, and the AI agent calls them within seconds — already knowing **which page they are looking at**.
 - **Shows things on the caller's screen while talking.** During a "Call me" call, the agent pushes live cards into the visitor's chat window — a plan, a product, a page with a button — and says "I've put it on your screen". Buttons can only open the business's own website.
 - **Closes the sale on the call.** After confirming items and total out loud (prices only from the business knowledge), the agent creates an **invoice with a "Pay now" PayPal link**. The card appears live on the caller's screen and can be sent on WhatsApp. When the customer pays, the card turns **Paid ✓**, the team is notified, and — if the caller is still on the line — **the agent thanks them for the payment in real time**. Money goes straight to the seller's own PayPal account.
 - **Does real work during the call** (Claude tool use): records orders, bookings, quote and callback requests; takes messages; saves the caller's name and email; **sends a WhatsApp recap or link while still on the call**; **transfers the caller to the owner's phone** after whispering a one-sentence summary; leaves a voicemail if nobody picks up.
 - **Knows the business.** It answers from the same knowledge base as the website chat agent (FAQ, pricing, how-tos), and never invents prices or policies.
-- **Everything lands in one inbox.** The transcript streams live into Amah Live's inbox (web and mobile app, with push notifications). **If a team member types during the call, the caller hears it in the agent's voice.** After the call, Claude writes a summary, the outcome and the next step.
+- **Everything lands in one inbox.** The transcript streams live into Amah Live's inbox (web and mobile app, with push notifications). **If a team member types during the call, the caller hears it in the agent's voice.** After the call, the team gets a summary, the outcome and the next step, written by Twilio Conversation Intelligence (or by Claude when Agent Connect is off).
 
 ## How a seller turns it on (2 minutes, no code)
 
@@ -28,8 +30,9 @@ Small businesses lose customers every time the phone rings and nobody answers: t
 2. **Channels & install → AI phone agent → Use my Twilio number**: paste the Twilio Account SID and Auth Token, pick one of the account's numbers, click **Connect**.
    Amah Live points that number's voice webhook to the agent automatically. The Auth Token is encrypted at rest and never returned to the browser.
    *(Pro workspaces can instead get a managed number from Amah Live's pool.)*
-3. Optional: **Channels & install → Payments → Connect my PayPal** (Client ID + Secret, live or sandbox; checked with PayPal before saving, Secret encrypted) so the agent can take payments.
-4. Done — the website's chat shows **Talk to us by phone**, and every call to the number is answered by the agent.
+3. Turn on **Remember every customer**. Amah creates an API key, a Conversation Memory store, a Conversation Orchestrator configuration and a Conversation Intelligence configuration in the seller's own Twilio account, and calls then run through Twilio Agent Connect. Nothing to set up by hand.
+4. Optional: **Channels & install → Payments → Connect my PayPal** (Client ID + Secret, live or sandbox; checked with PayPal before saving, Secret encrypted) so the agent can take payments.
+5. Done — the website's chat shows **Talk to us by phone**, and every call to the number is answered by the agent.
 
 Settings: agent name, voice (ElevenLabs), languages, greeting, transfer number, phone rules, WhatsApp follow-ups, "Call me" button, payment links on/off and maximum amount per link, maximum call length, monthly AI minutes.
 
@@ -37,13 +40,44 @@ Settings: agent name, voice (ElevenLabs), languages, greeting, transfer number, 
 
 | Twilio product | How Amah Voice uses it |
 |---|---|
+| **Agent Connect** ([`twilio-agent-connect`](https://www.npmjs.com/package/twilio-agent-connect)) | Runs every call when *Remember every customer* is on. It builds the call's TwiML, owns the Conversation Relay socket, records the call in Conversation Orchestrator, and before the first answer brings what Conversation Memory knows about the caller. Amah's agent streams its answer back through Agent Connect (`sendStreamingResponse`), which stops it the moment the caller speaks. One Agent Connect instance per business, in that business's own Twilio account, inside Amah's existing server. |
+| **Conversation Orchestrator** | One conversation per customer (`GROUP_BY_PROFILE`), linked to the memory store, closed when the call ends. |
+| **Conversation Memory** | A profile per caller, found by phone number. When the conversation closes, Twilio extracts observations and a summary; the next call starts with them. |
+| **Conversation Intelligence** | Live, on every second communication: Amah's *wants a person* operator, which alerts the team and has the agent offer a transfer or a callback. After the call: Twilio's **Summary**, **Sentiment**, **Task Completion** and **Hallucination Detection**, plus Amah's *call outcome* operator. They become the call record and the inbox summary. |
 | **Conversation Relay** (`<Connect><ConversationRelay>`) | Real-time speech for every call: **Deepgram nova-3** speech-to-text with **automatic language detection** (`multi`) when several languages are enabled, **ElevenLabs v4** multilingual voice, Twilio **semantic turn detection** (single-language), `interruptible="any"` barge-in, `ignoreBackchannel`, `echoPromptFiltering`, DTMF, speech-recognition **hints** built from the business name, website and knowledge titles. |
 | **Conversation Relay WebSocket protocol** | `setup` / `prompt` / `interrupt` / `dtmf` handled by `src/server/voice/session.ts`; Claude's reply is **streamed token by token** as `text` messages so the caller hears the first words immediately; on `interrupt` the reply is cancelled and the AI's memory is cut to what the caller actually heard (`utteranceUntilInterrupt`); `end` + `handoffData` drives transfers and hang-ups. |
 | **Programmable Voice — TwiML** | `<Dial>` with `<Number url=…>` call whisper for warm transfers, `<Record>` voicemail with recording callbacks, `<Say>` fallbacks when the agent is off or out of minutes. |
 | **Voice REST API** | Outbound "Call me" calls (`Calls.json`) with status callbacks; configuring the seller's number (`IncomingPhoneNumbers`) when they connect it; listing and buying numbers for the managed pool. |
 | **Recordings API** | Voicemails are proxied to the team through an authenticated route (Twilio media stays private). |
 | **Messaging — WhatsApp senders** | WhatsApp recaps sent **during** a call, and WhatsApp conversations in the same inbox (inbound webhook, delivery status callbacks, templates via the Content API outside the 24-hour window). |
-| **Webhook security** | Every Twilio request is verified with `X-Twilio-Signature` using **the right account's Auth Token** (each seller's own account, or the platform's). The Conversation Relay WebSocket only accepts **HMAC-signed, 10-minute links** generated for that call. |
+| **Webhook security** | Every Twilio request is verified with `X-Twilio-Signature` using **the right account's Auth Token** (each seller's own account, or the platform's). The Conversation Relay WebSocket only accepts **HMAC-signed, 10-minute links** generated for that call, with or without Agent Connect. Orchestrator webhooks are also checked against their body hash. Intelligence results are never taken from a webhook: it only rings a per-business secret address, and Amah reads the results from Twilio's API with the business's own keys. |
+
+One call, through Twilio:
+
+```mermaid
+flowchart LR
+  C((Caller)) --> V[Twilio Voice]
+  V --> AC[Agent Connect<br/>+ Conversation Relay]
+  AC <-->|"caller's turn + memory /<br/>streamed answer"| A[Amah's agent<br/>Claude + tools]
+  AC -->|records the call| O[Conversation<br/>Orchestrator]
+  O -->|at hang-up| M[(Conversation<br/>Memory)]
+  M -->|next call| AC
+  O --> I[Conversation<br/>Intelligence]
+  I -->|"live: wants a person<br/>after: summary · task ·<br/>sentiment · invented facts"| T[Team inbox]
+```
+
+## Proof from real phone calls
+
+Four real calls to the Petiht number on December 22, 2026, through Twilio Agent Connect. The caller was a scripted customer, played by Twilio's own voice from another Twilio number. Everything below is in [`results/real-calls-2026-12-22.json`](results/real-calls-2026-12-22.json): Amah's inbox lines and Twilio's own records for each call (made with [`scripts/real-call-evidence.mts`](scripts/real-call-evidence.mts)).
+
+| Call | The caller said | What happened |
+|---|---|---|
+| 1 | "My name is Sam. I am a teacher in Boston, and I want to make short videos in Kreyol for my students." | Recorded in Conversation Orchestrator; at hang-up Twilio Memory kept *Works as a teacher in Boston* and *Wants to create short videos for students*. |
+| 2 | "Do you remember what I do for work, and what I wanted to make?" | Before the first answer: *Remembered (Twilio Conversation Memory): 4 facts*. The agent: *"Yes, Sam! You're a teacher in Boston, and you wanted to make short videos for your students. You also mentioned trying our Video Kreyol tool this weekend."* |
+| 3 | "Can I pay for the Pro plan once a year instead of every month?" | The agent said it didn't know. Twilio Intelligence: **Not resolved** · Neutral · **No invented facts** · next step *"Confirm whether a yearly billing option is available for the Pro plan and let Sam know."* |
+| 4 | "This is really frustrating… I want to talk to a real person right now." | **During the call**, Twilio's live alert reached the inbox; the agent offered an urgent callback. After: **Handed to a person** · Negative · No invented facts · outcome *callback*. |
+
+After the four calls, Twilio Memory held 9 facts and 5 summaries about this caller. Twilio ids: memory store `mem_store_01madsvtf0fhqr4y61kavhf686`, conversation configuration `conv_configuration_01madsvy2vfs9v316mxzf0yw6p`, intelligence configuration `intelligence_configuration_01madvj6ezfbkbw0hx122t9t6y`.
 
 ## Architecture
 
@@ -54,7 +88,13 @@ flowchart LR
   API -->|Calls API| TW
   TW -->|"/api/voice/incoming (signed)"| API
   API -->|"TwiML: Connect + ConversationRelay"| TW
-  TW <-->|"WebSocket /voice/relay (STT text in, streamed text out)"| VS[Voice session]
+  TW <-->|"WebSocket /voice/tac (STT text in, streamed text out)"| TAC[Twilio Agent Connect]
+  TAC <-->|"caller's turn + memory / streamed answer"| VS[Voice session]
+  TAC -->|"records the call"| CO[Conversation Orchestrator]
+  CO -->|"facts + summary at hang-up"| MEM[(Conversation Memory)]
+  MEM -->|"what Twilio remembers"| TAC
+  CO --> CI[Conversation Intelligence]
+  CI -->|"live alert · summary · sentiment · task · invented facts"| API
   VS <-->|"streaming + tool use"| Claude[Claude]
   VS -->|tools| Tools{{show_on_screen · create_payment_link · create_request · take_message · save_contact · send_whatsapp · transfer_to_human · end_call}}
   Tools -->|WhatsApp| TW
@@ -76,9 +116,12 @@ flowchart LR
 
 | Path | What it does |
 |---|---|
-| `src/server/voice/twiml.ts` | Builds the `<ConversationRelay>` TwiML (languages, voices, STT, turn detection) and signs the WebSocket link |
+| `src/server/voice/tac.ts` | Twilio Agent Connect: one instance per business, wired to Amah's call sessions |
+| `src/server/voice/conversations.ts` | Sets up Conversation Memory, Orchestrator and Intelligence in the business's own Twilio account (reusing what exists) |
+| `src/server/voice/intelligence.ts`, `src/app/api/voice/tac/*` | Reads Twilio Intelligence results and acts on them (live alert, call record); Orchestrator webhook |
+| `src/server/voice/twiml.ts` | Builds the `<ConversationRelay>` setup (languages, voices, STT, turn detection) for both engines and signs the WebSocket link |
 | `src/server/voice/relay.ts` | Accepts Conversation Relay WebSocket upgrades on `/voice/relay` (signature-checked) |
-| `src/server/voice/session.ts` | The live call: setup, streaming Claude replies, barge-in, language, live inbox updates, human interjection |
+| `src/server/voice/session.ts` | The live call: setup, streaming Claude replies (through Agent Connect or directly), barge-in, language, memory, live alerts, live inbox updates, human interjection |
 | `src/server/voice/tools.ts` | The agent's actions during a call (on-screen cards, payment links, orders, messages, WhatsApp, transfer, hang up) |
 | `src/server/payments.ts`, `src/app/pay/[id]`, `src/app/api/pay/*` | Payment links: invoice page, PayPal Orders v2 checkout and capture (amount verified), live "Paid" updates |
 | `src/server/voice/summary.ts` | After-call summary, outcome and usage |
@@ -90,7 +133,7 @@ flowchart LR
 
 ## Run it locally
 
-Requirements: Node.js 22, PostgreSQL, a Twilio account (upgraded, with the **Predictive and Generative AI/ML Features Addendum** accepted under Voice → Settings → General), an Anthropic API key, and a public HTTPS URL for Twilio webhooks (for example a tunnel to `localhost:3100`).
+Requirements: Node.js 22.13 or newer, PostgreSQL, a Twilio account (upgraded, with the **Predictive and Generative AI/ML Features Addendum** accepted under Voice → Settings → General), an Anthropic API key, and a public HTTPS URL for Twilio webhooks (for example a tunnel to `localhost:3100`).
 
 ```bash
 npm install
@@ -110,7 +153,8 @@ Production: `Dockerfile` + `deploy/` (Docker, nginx with WebSocket upgrades, Let
 ## Tests
 
 ```bash
-npm test          # unit tests: signed relay links, TwiML, voice settings, tool gating, Twilio signatures, encryption
+npm test          # unit tests: signed relay links, TwiML (Agent Connect's rendered by Twilio's own SDK), voice settings, tool gating,
+                  # Memory/Orchestrator/Intelligence setup, reading Intelligence results, Twilio signatures, encryption
 npm run test:e2e  # end-to-end against a running server (forged webhooks rejected, unsigned relay refused, plans, widget, inbox…)
 npm run typecheck
 ```
