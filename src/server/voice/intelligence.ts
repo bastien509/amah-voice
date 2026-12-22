@@ -86,6 +86,10 @@ export function summaryNote(i: Insights, duration: string) {
  */
 export const afterCallComplete = (i: Insights) => Boolean(i.summary && i.sentiment && i.task && i.invented && i.outcome);
 
+/** The live alert the team reads: what Twilio noticed, then its reason. */
+export const alertText = (w: NonNullable<Insights["watch"]>) =>
+  `the caller ${w.wantsHuman ? "wants a person" : "is upset"}${w.upset && w.wantsHuman ? " and is upset" : ""}${w.reason ? ` — ${w.reason}` : ""}`;
+
 /** A live call that can react to Twilio's live analysis (Amah's VoiceSession). */
 export interface LiveCall {
   twilioAlert(reason: string): void;
@@ -108,7 +112,7 @@ export async function handleIntelligence(ws: Workspace, conversationId: string, 
   if (!c || !s) return;
   const i = readInsights(await operatorResults(c, conversationId), s);
 
-  if (i.watch && (i.watch.wantsHuman || i.watch.upset)) liveByConversation.get(conversationId)?.twilioAlert(i.watch.reason || (i.watch.wantsHuman ? "asked for a person" : "sounds upset"));
+  if (i.watch && (i.watch.wantsHuman || i.watch.upset)) liveByConversation.get(conversationId)?.twilioAlert(alertText(i.watch));
 
   if (!i.summary && !i.task && !i.outcome) return;
   if (written.has(conversationId)) return;

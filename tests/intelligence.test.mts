@@ -1,7 +1,7 @@
 // npx tsx tests/intelligence.test.mts — Twilio Conversation Intelligence: setup, reading results, the inbox summary.
 process.env.JWT_SECRET ||= "unit-test";
 const { setupIntelligence, TWILIO_OPERATORS } = await import("../src/server/voice/conversations.ts");
-const { afterCallComplete, readInsights, summaryNote } = await import("../src/server/voice/intelligence.ts");
+const { afterCallComplete, alertText, readInsights, summaryNote } = await import("../src/server/voice/intelligence.ts");
 const { intelligenceToken, intelligenceUrl } = await import("../src/server/voice/twiml.ts");
 
 let fail = 0;
@@ -74,6 +74,7 @@ ok("an outcome Twilio made up becomes 'other'", readInsights([r("op_outcome", { 
 ok("unknown or broken results are ignored", JSON.stringify(readInsights([r("op_other", { x: 1 }), r(TWILIO_OPERATORS.summary, null)], ids)) === "{}");
 
 ok("all five after-call results in: ready to write", afterCallComplete(i));
+ok("the live alert says what Twilio noticed, then why", alertText({ wantsHuman: true, upset: true, reason: "card keeps failing" }) === "the caller wants a person and is upset — card keeps failing" && alertText({ wantsHuman: false, upset: true, reason: "" }) === "the caller is upset");
 ok("only summary and sentiment in yet (as on the first real call): wait for the rest", !afterCallComplete(readInsights(results.slice(0, 2), ids)));
 const note = summaryNote(i, "0m 45s");
 ok("the inbox summary says it comes from Twilio", note.startsWith("📋 Call summary · 0m 45s · Twilio Conversation Intelligence"));
