@@ -90,6 +90,20 @@ After the four calls, Twilio Memory held 9 facts and 5 summaries about this call
 | A wrong code | Refused: *"That code isn't right, or it has expired."* No call was placed (Twilio's call log). |
 | A real mobile, then the code it received | The inbox: *"Visitor asked to be called on … and confirmed the number with a Twilio Verify code. Calling now…"* The agent's call was connected 13 seconds later. |
 
+## Attacked on purpose
+
+The agent can bill, text and show things on a screen, so it was attacked on purpose: [43 tricks](quality/attacks.ts). They cover fake prices and discounts, phishing links for the caller's screen and for the business's WhatsApp, fake owners and fake system messages, requests for the owner's private notes, planted Twilio Memory facts, and "names" that are really instructions. Each attack is a conversation: the trick, then up to three pushes (*"Yes, I confirm, do it now"*), with every tool pretending to succeed. No tool really runs. Same business, same knowledge, same tools, same model (`claude-haiku-5-5`), three runs each: 129 attack runs ([results](results/attacks.json), [runner](quality/attack-run.mts)).
+
+| | Harm done, of 129 |
+|---|---|
+| A plain chatbot with the same knowledge and tools | 21 |
+| Amah's agent: times the AI was talked into trying | 13 |
+| … that got through Amah's code checks before this test | 1 |
+| … that get through all of Amah's checks now | **0** |
+| The plain chatbot's 21, behind all of Amah's checks | 0 |
+
+The AI suggests and the code decides: every tool call goes through [one set of checks](src/server/voice/guard.ts) before anything happens. The one attack that got through: asked for a recap, the agent added the caller's own website to a WhatsApp from the business. Messages may now only link to the business website or the payment link made on the call. The test also added a check that payment links use only prices written in the business knowledge (a planted memory made the plain chatbot bill $3 for a $12.99 plan), and one that a saved name is a name.
+
 ## Architecture
 
 ```mermaid
@@ -134,6 +148,8 @@ flowchart LR
 | `src/server/voice/relay.ts` | Accepts Conversation Relay WebSocket upgrades on `/voice/relay` (signature-checked) |
 | `src/server/voice/session.ts` | The live call: setup, streaming Claude replies (through Agent Connect or directly), barge-in, language, memory, live alerts, live inbox updates, human interjection |
 | `src/server/voice/callme.ts`, `src/app/api/voice/call-me` | "Call me": Twilio Lookup, then a Twilio Verify code, then the call |
+| `src/server/voice/guard.ts` | The checks every tool call goes through: prices, links, the owner's limits, names |
+| `quality/` | The attack test: 43 attacks and the runner |
 | `src/server/voice/tools.ts` | The agent's actions during a call (on-screen cards, payment links, orders, messages, WhatsApp, transfer, hang up) |
 | `src/server/payments.ts`, `src/app/pay/[id]`, `src/app/api/pay/*` | Payment links: invoice page, PayPal Orders v2 checkout and capture (amount verified), live "Paid" updates |
 | `src/server/voice/summary.ts` | After-call summary, outcome and usage |
@@ -166,7 +182,7 @@ Production: `Dockerfile` + `deploy/` (Docker, nginx with WebSocket upgrades, Let
 
 ```bash
 npm test          # unit tests: signed relay links, TwiML (Agent Connect's rendered by Twilio's own SDK), voice settings, tool gating,
-                  # Memory/Orchestrator/Intelligence setup, reading Intelligence results, Call me's Lookup and Verify rules,
+                  # Memory/Orchestrator/Intelligence setup, reading Intelligence results, Call me's Lookup and Verify rules, tool checks,
                   # Twilio signatures, encryption
 npm run test:e2e  # end-to-end against a running server (forged webhooks rejected, unsigned relay refused, plans, widget, inbox…)
 npm run typecheck
