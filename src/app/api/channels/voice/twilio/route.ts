@@ -62,7 +62,7 @@ export const PUT = authed(
       authToken: r.data.authToken ?? undefined,
       number: r.data.number,
       enabled: true,
-      ...(sameLine ? {} : { engine: "relay" as const, agentConnect: null, apiSecret: null }),
+      ...(sameLine ? {} : { engine: "relay" as const, agentConnect: null, apiSecret: null, verifyServiceSid: null }),
     });
     const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspace.id } });
     return json({ settings: voiceSettings(ws.voice) });

@@ -51,6 +51,8 @@ export interface VoiceSettings {
    * customer remembered in Conversation Memory (needs `agentConnect`).
    */
   engine: "relay" | "tac";
+  /** The Twilio Verify service that texts "Call me" visitors their code, made on first use in the business's own account. */
+  verifyServiceSid: string | null;
   /** Twilio ids made when Agent Connect was turned on (the API key secret is stored encrypted, server-side only). */
   agentConnect: {
     apiKeySid: string;
@@ -81,6 +83,7 @@ export const DEFAULT_VOICE: VoiceSettings = {
   maxPaymentAmount: 500,
   engine: "relay",
   agentConnect: null,
+  verifyServiceSid: null,
 };
 
 export function voiceSettings(raw: unknown): VoiceSettings {

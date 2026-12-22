@@ -42,7 +42,7 @@ export const POST = adminOnly(async (req, admin) => {
       const taken = await db.workspace.findFirst({ where: { id: { not: ws.id }, voice: { path: ["number"], equals: a.phone } } });
       if (taken) return fail(`${a.phone} is already used by ${taken.name}.`, 409);
       await routeNumber(platformTwilio()!, a.phone, ws.id);
-      await saveVoice(ws.id, { provider: "amah", accountSid: null, authToken: null, engine: "relay", agentConnect: null, apiSecret: null, number: a.phone });
+      await saveVoice(ws.id, { provider: "amah", accountSid: null, authToken: null, engine: "relay", agentConnect: null, apiSecret: null, verifyServiceSid: null, number: a.phone });
       await audit(admin, "voice.number_assigned", `${a.phone} → ${ws.name}`);
       return json({ ok: true });
     }

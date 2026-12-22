@@ -119,30 +119,32 @@ model Device {
 }
 
 model Visitor {
-  id            String         @id @default(cuid())
-  workspaceId   String
-  clientId      String
-  name          String?
-  email         String?
-  phone         String?
-  externalId    String?
-  channel       Channel        @default(WEB)
-  country       String?
-  city          String?
-  ip            String?
-  browser       String?
-  os            String?
-  device        String?
-  language      String?
-  referrer      String?
-  firstSeenAt   DateTime       @default(now())
-  lastSeenAt    DateTime       @default(now())
-  visits        Int            @default(1)
-  verifiedAt    DateTime? // first human action (mouse, touch, key, message). Bots never get one.
-  notes         String?
-  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  pageViews     PageView[]
-  conversations Conversation[]
+  id              String         @id @default(cuid())
+  workspaceId     String
+  clientId        String
+  name            String?
+  email           String?
+  phone           String?
+  /// When the visitor proved this phone number is theirs with a Twilio Verify code ("Call me").
+  phoneVerifiedAt DateTime?
+  externalId      String?
+  channel         Channel        @default(WEB)
+  country         String?
+  city            String?
+  ip              String?
+  browser         String?
+  os              String?
+  device          String?
+  language        String?
+  referrer        String?
+  firstSeenAt     DateTime       @default(now())
+  lastSeenAt      DateTime       @default(now())
+  visits          Int            @default(1)
+  verifiedAt      DateTime? // first human action (mouse, touch, key, message). Bots never get one.
+  notes           String?
+  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pageViews       PageView[]
+  conversations   Conversation[]
 
   @@unique([workspaceId, clientId])
   @@index([workspaceId, lastSeenAt])

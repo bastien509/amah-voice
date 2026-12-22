@@ -29,7 +29,7 @@ export const POST = authed(
     } catch {
       return fail("We couldn't set up the number. Please try again.", 502);
     }
-    await saveVoice(workspace.id, { provider: "amah", accountSid: null, authToken: null, engine: "relay", agentConnect: null, apiSecret: null, number: free.number, enabled: true });
+    await saveVoice(workspace.id, { provider: "amah", accountSid: null, authToken: null, engine: "relay", agentConnect: null, apiSecret: null, verifyServiceSid: null, number: free.number, enabled: true });
     const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspace.id } });
     return json({ settings: voiceSettings(ws.voice) });
   },
