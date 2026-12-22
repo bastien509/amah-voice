@@ -106,7 +106,9 @@ function UsageMeter() {
 
 function NotificationToggle() {
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
-  useEffect(() => setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission), []);
+  useEffect(() => {
+    setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+  }, []);
   if (perm === "unsupported" || perm === "granted") return null;
   return (
     <button

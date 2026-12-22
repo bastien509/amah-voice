@@ -47,7 +47,9 @@ export function PaymentsSection() {
       .then(setD)
       .catch((e) => toast.error(e.message));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function disconnect() {
     if (!confirm("Disconnect your payment account? Your agent won't be able to create payment links until you connect one again.")) return;

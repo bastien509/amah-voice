@@ -244,7 +244,9 @@ function Tip({ title, children }: { title: string; children: React.ReactNode }) 
 function ConnectDialog({ kind, webhooks, onClose, onDone }: { kind: Kind | null; webhooks: ChannelsRes["webhooks"]; onClose: () => void; onDone: () => void }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => setVals({}), [kind]);
+  useEffect(() => {
+    setVals({});
+  }, [kind]);
   if (!kind) return null;
   const m = META[kind];
 

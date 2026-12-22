@@ -217,7 +217,9 @@ function ChangePlan({ w, onClose, onSave }: { w: Ws | null; onClose: () => void;
 function DeleteWs({ w, onClose, onDone }: { w: Ws | null; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => setName(""), [w]);
+  useEffect(() => {
+    setName("");
+  }, [w]);
   async function del() {
     if (!w) return;
     setBusy(true);

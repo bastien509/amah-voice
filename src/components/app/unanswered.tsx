@@ -30,7 +30,9 @@ export function UnansweredQuestions({ onAnswered }: { onAnswered: () => void }) 
       .then((r) => setList(r.questions))
       .catch((e) => toast.error(e.message));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
   useEvent("unanswered:count", load);
 
   async function dismiss(q: Question) {

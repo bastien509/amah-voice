@@ -141,7 +141,9 @@ export default function AdminUsers() {
 function SetPassword({ u, onClose }: { u: U | null; onClose: () => void }) {
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => setPw(""), [u]);
+  useEffect(() => {
+    setPw("");
+  }, [u]);
   async function save() {
     if (!u) return;
     setBusy(true);

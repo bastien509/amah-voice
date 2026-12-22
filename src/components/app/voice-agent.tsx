@@ -81,7 +81,9 @@ export function VoiceAgentSection() {
       })
       .catch((e) => toast.error(e.message));
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function activate() {
     setBusy("activate");

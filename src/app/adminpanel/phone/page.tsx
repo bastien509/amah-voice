@@ -37,7 +37,9 @@ export default function AdminPhone() {
       .then((r) => setWorkspaces(r.workspaces))
       .catch(() => {});
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function act(body: Record<string, string>, done: string) {
     setBusy(body.phone ?? body.action);

@@ -30,7 +30,9 @@ export function useEvent<T>(event: string, fn: (d: T) => void) {
   const { on } = useApp();
   const ref = useRef(fn);
   ref.current = fn;
-  useEffect(() => on<T>(event, (d) => ref.current(d)), [event, on]);
+  useEffect(() => {
+    return on<T>(event, (d) => ref.current(d));
+  }, [event, on]);
 }
 
 function beep() {
