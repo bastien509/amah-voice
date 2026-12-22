@@ -6,7 +6,10 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 ARG APP_URL=https://live.amah.ai
-ENV APP_URL=$APP_URL NEXT_TELEMETRY_DISABLED=1
+# A new id for every deploy: a browser still holding an older build reloads the page instead of
+# failing to load it (Next.js version skew protection). Kept at runtime so the server knows it too.
+ARG DEPLOYMENT_ID=local
+ENV APP_URL=$APP_URL NEXT_TELEMETRY_DISABLED=1 NEXT_DEPLOYMENT_ID=$DEPLOYMENT_ID
 RUN npx prisma generate && npm run build:widget && npx next build
 ENV NODE_ENV=production PORT=3100
 EXPOSE 3100
