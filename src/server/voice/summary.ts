@@ -19,6 +19,26 @@ export async function finishCall(s: VoiceSession) {
   const seconds = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
   await db.workspace.update({ where: { id: s.workspace.id }, data: { voiceSecondsUsed: { increment: seconds } } });
 
+  // Twilio Conversation Intelligence writes this call's summary when its conversation closes. Ours is only
+  // the fallback, if Twilio's hasn't arrived after two minutes.
+  if (s.twilioWritesSummary()) {
+    await db.call.update({
+      where: { callSid: s.callSid },
+      data: { endedAt: new Date(), durationSec: seconds, language: s.lang, status: s.outcome === "transferred" ? "transferred" : "completed", ...(s.outcome ? { outcome: s.outcome } : {}) },
+    });
+    setTimeout(() => {
+      void db.call
+        .findUnique({ where: { callSid: s.callSid } })
+        .then((c) => (c && !c.summary ? writeSummary(s, seconds) : undefined))
+        .catch((e) => console.error("[voice] fallback summary", e));
+    }, 120_000);
+    return;
+  }
+  await writeSummary(s, seconds);
+}
+
+/** Amah's own call summary (Claude), used when Twilio Conversation Intelligence isn't. */
+async function writeSummary(s: VoiceSession, seconds: number) {
   const lines = await db.message.findMany({
     where: { conversationId: s.conversation.id, createdAt: { gte: new Date(s.startedAt - 5000) }, senderType: { in: ["VISITOR", "AI", "SYSTEM"] } },
     orderBy: { createdAt: "asc" },
