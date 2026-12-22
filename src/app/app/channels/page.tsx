@@ -25,6 +25,9 @@ interface ChannelsRes {
   tiktok: { connected: boolean; label?: string };
 }
 
+/** Channels sellers can connect today. Messenger and TikTok are built, but not offered yet. */
+const OFFERED: Kind[] = ["whatsapp"];
+
 const META: Record<Kind, { name: string; icon: React.ElementType; color: string; blurb: string; plan: string; fields: { key: string; label: string; placeholder: string; secret?: boolean }[]; steps: React.ReactNode[] }> = {
   whatsapp: {
     name: "WhatsApp",
@@ -168,7 +171,7 @@ export default function ChannelsPage() {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Messages from these apps land in your inbox, and the AI agent can answer them too.</p>
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            {(Object.keys(META) as Kind[]).map((k) => {
+            {OFFERED.map((k) => {
               const m = META[k];
               const state = ch?.[k];
               const allowed = ch?.allowed.includes(m.plan);

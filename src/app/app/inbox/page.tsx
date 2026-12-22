@@ -124,7 +124,7 @@ function InboxInner() {
           )}
           {list?.length === 0 && (
             <Empty icon={Inbox} title={status === "OPEN" ? "No open conversations" : "Nothing solved yet"}>
-              {status === "OPEN" ? "When a visitor writes on your website, WhatsApp, Messenger or TikTok, the chat appears here instantly." : "Chats you mark as solved are kept here."}
+              {status === "OPEN" ? "When a visitor writes on your website or WhatsApp, or calls your number, the conversation appears here instantly." : "Chats you mark as solved are kept here."}
             </Empty>
           )}
           <ul>

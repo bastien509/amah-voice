@@ -37,7 +37,7 @@ export default function Dashboard() {
     load();
     api<{ ai: { enabled?: boolean } }>("/api/settings/ai").then((r) => setAiOn(Boolean(r.ai.enabled))).catch(() => {});
     api<Record<string, { connected?: boolean }>>("/api/channels")
-      .then((r) => setChannels(["whatsapp", "messenger", "tiktok"].filter((k) => r[k]?.connected).length))
+      .then((r) => setChannels(["whatsapp"].filter((k) => r[k]?.connected).length))
       .catch(() => {});
   }, []);
   useEvent("conversation:update", () => load());
@@ -46,7 +46,7 @@ export default function Dashboard() {
     { done: Boolean(me.workspace.installedAt), title: "Add the chat to your website", body: "Paste one line of code before </body>.", href: "/app/channels", icon: Plug },
     { done: false, title: "Make the widget yours", body: "Colors, greeting and position.", href: "/app/settings", icon: Palette, optional: true },
     { done: Boolean(aiOn), title: "Turn on the AI agent", body: "Teach it your FAQ, it answers 24/7.", href: "/app/ai", icon: Bot },
-    { done: channels > 0, title: "Connect WhatsApp, Messenger or TikTok", body: "All messages in one inbox.", href: "/app/channels#social", icon: Zap },
+    { done: channels > 0, title: "Connect WhatsApp", body: "WhatsApp messages in the same inbox.", href: "/app/channels#social", icon: Zap },
     { done: false, title: "Reply from your phone", body: "Install the mobile app to get push alerts.", href: "/app/settings#mobile", icon: Smartphone, optional: true },
   ];
   const required = steps.filter((s) => !s.optional);
