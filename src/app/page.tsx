@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bell, Bot, Eye, Keyboard, MessageCircle, Music2, Phone, ShieldCheck, Smartphone, Zap } from "lucide-react";
+import { ArrowRight, Bell, Bot, Brain, Eye, Keyboard, Phone, PhoneCall, ShieldCheck, Smartphone, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PricingCards, SiteFooter, SiteNav } from "@/components/site/chrome";
 import { HeroDemo } from "@/components/site/hero-demo";
@@ -63,8 +63,8 @@ export default function Home() {
                 See who&apos;s on your website. <span className="text-primary">Talk to them</span> before they leave.
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                Amah Live shows every visitor and the page they&apos;re reading, in real time. Its AI agent answers your chat, WhatsApp, Messenger and TikTok — and now your phone,
-                powered by Twilio: it picks up 24/7, calls visitors back in seconds, and remembers each caller.
+                Amah Live shows every visitor and the page they&apos;re reading, in real time. Its AI agent answers your website chat and WhatsApp — and now your phone, powered by
+                Twilio: it picks up 24/7, calls visitors back in seconds, and remembers each caller.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button className="h-11 px-5 text-[15px]" render={<Link href="/signup" />}>
@@ -88,7 +88,7 @@ export default function Home() {
         <section className="border-y bg-card/60">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-3 px-5 py-6 text-sm font-medium text-muted-foreground">
             <span className="text-xs tracking-wide uppercase">Works with</span>
-            {["WordPress", "Shopify", "Wix", "Webflow", "Squarespace", "WhatsApp", "Messenger", "TikTok"].map((n) => (
+            {["WordPress", "Shopify", "Wix", "Webflow", "Squarespace", "WhatsApp", "Twilio"].map((n) => (
               <span key={n} className="text-ink/70">
                 {n}
               </span>
@@ -167,7 +167,7 @@ export default function Home() {
               <ul className="mt-6 space-y-3 text-sm text-white/85">
                 <Point dark>Learns from your website in one click</Point>
                 <Point dark>Only answers from your knowledge — no invented prices or policies</Point>
-                <Point dark>Works on website chat, WhatsApp, Messenger and TikTok</Point>
+                <Point dark>Works on website chat, WhatsApp and the phone</Point>
                 <Point dark>Choose: always first, or only when your team is offline</Point>
               </ul>
             </div>
@@ -182,8 +182,8 @@ export default function Home() {
           </div>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Feature icon={Phone} title="WhatsApp Business">Reply to WhatsApp messages from your inbox. The AI agent can answer them too.</Feature>
-            <Feature icon={MessageCircle} title="Facebook Messenger">Messages to your Facebook Page arrive alongside website chats.</Feature>
-            <Feature icon={Music2} title="TikTok direct messages">Turn TikTok interest into conversations with the TikTok Business Messaging API.</Feature>
+            <Feature icon={PhoneCall} title="AI phone agent">Answers your number 24/7 and calls website visitors back in seconds, with Twilio.</Feature>
+            <Feature icon={Brain} title="Remembers your callers">With Twilio Conversation Memory, your agent knows what a customer said on their last call.</Feature>
             <Feature icon={Zap} title="Automated messages">Greet first-time visitors, help on the pricing page, or catch people about to leave.</Feature>
             <Feature icon={Keyboard} title="Typing preview">See what a visitor is writing before they send it and prepare your answer.</Feature>
             <Feature icon={Bell} title="Instant notifications">Desktop and mobile alerts for new visitors, new messages and AI hand-offs.</Feature>

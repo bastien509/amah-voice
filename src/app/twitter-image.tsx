@@ -9,6 +9,6 @@ export default function Image() {
     kicker: "Live chat · Visitor tracking · AI agent",
     title: "See who's on your website.",
     accent: "Talk to them before they leave.",
-    sub: "Answer from your phone. WhatsApp, Messenger and TikTok in one inbox.",
+    sub: "Website chat, WhatsApp and an AI phone agent in one inbox.",
   });
 }

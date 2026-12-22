@@ -2,7 +2,7 @@
 
 **Amah Voice** gives any online seller an AI receptionist that answers the phone, calls website visitors back in seconds, and hands the call to a human when needed — all from the same one-line chat widget they already paste into their site.
 
-It is part of **[Amah Live](https://live.amah.ai)**, a live-chat and customer-messaging platform for small businesses (website chat, live visitor tracking, WhatsApp, Messenger and an AI agent in one inbox). Amah Voice adds the phone, powered by **Twilio Agent Connect**, **Conversation Relay** and Twilio's Conversations suite (**Conversation Orchestrator, Conversation Memory, Conversation Intelligence**), with **Claude** as the agent.
+It is part of **[Amah Live](https://live.amah.ai)**, a live-chat and customer-messaging platform for small businesses (website chat, live visitor tracking, WhatsApp and an AI agent in one inbox). Amah Voice adds the phone, powered by **Twilio Agent Connect**, **Conversation Relay** and Twilio's Conversations suite (**Conversation Orchestrator, Conversation Memory, Conversation Intelligence**), with **Claude** as the agent.
 
 > Built for the Twilio Voice AI Hackathon — **Track 1: The Voice AI Agent**.
 

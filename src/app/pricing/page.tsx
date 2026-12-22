@@ -2,7 +2,7 @@ import { Check, Minus } from "lucide-react";
 import { PricingCards, SiteFooter, SiteNav } from "@/components/site/chrome";
 import { PLAN_ORDER, PLANS, fmtLimit } from "@/lib/plans";
 
-const DESC = "Compare Amah Live plans: a free live chat plan, then Starter $19, Growth $49 and Pro $129 a month with live visitor tracking, AI chatbot, WhatsApp, Messenger and TikTok. Cancel anytime.";
+const DESC = "Compare Amah Live plans: a free live chat plan, then Starter $19, Growth $49 and Pro $129 a month with live visitor tracking, AI chatbot, WhatsApp and an AI phone agent. Cancel anytime.";
 export const metadata = {
   title: "Pricing: free live chat, paid plans from $19/month",
   description: DESC,
@@ -36,9 +36,8 @@ const ROWS: { group: string; rows: [string, (id: (typeof PLAN_ORDER)[number]) =>
   {
     group: "Channels",
     rows: [
-      ["Facebook Messenger", (id) => PLANS[id].channels.includes("MESSENGER")],
       ["WhatsApp Business", (id) => PLANS[id].channels.includes("WHATSAPP")],
-      ["TikTok messages", (id) => PLANS[id].channels.includes("TIKTOK")],
+      ["AI phone agent, call minutes a month", (id) => (PLANS[id].voiceMinutes ? String(PLANS[id].voiceMinutes) : false)],
     ],
   },
   {

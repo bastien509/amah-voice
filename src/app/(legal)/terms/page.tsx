@@ -12,7 +12,7 @@ export default function Terms() {
       <h2>Fair use</h2>
       <p>Don&apos;t use Amah Live for spam, harassment or anything illegal. We may suspend workspaces that do.</p>
       <h2>Third-party channels</h2>
-      <p>WhatsApp, Messenger and TikTok connections are subject to those platforms&apos; own terms and fees.</p>
+      <p>WhatsApp and phone connections are subject to those providers&apos; own terms and fees (Meta, Twilio).</p>
     </>
   );
 }

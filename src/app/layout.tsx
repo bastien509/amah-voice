@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     "see website visitors live",
     "customer support software",
     "WhatsApp business inbox",
-    "Messenger and TikTok inbox",
+    "AI phone agent",
     "live chat app for Android",
     "free live chat",
   ],
