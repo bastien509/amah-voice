@@ -53,12 +53,16 @@ export const PUT = authed(
     } catch (e) {
       return fail(explain(e), 422);
     }
+    // Agent Connect's parts live in one account, for one number: a different account or number starts over.
+    const before = voiceSettings(workspace.voice);
+    const sameLine = before.accountSid === c.sid && before.number === r.data.number;
     await saveVoice(workspace.id, {
       provider: "own",
       accountSid: c.sid,
       authToken: r.data.authToken ?? undefined,
       number: r.data.number,
       enabled: true,
+      ...(sameLine ? {} : { engine: "relay" as const, agentConnect: null, apiSecret: null }),
     });
     const ws = await db.workspace.findUniqueOrThrow({ where: { id: workspace.id } });
     return json({ settings: voiceSettings(ws.voice) });

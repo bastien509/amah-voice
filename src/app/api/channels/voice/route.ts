@@ -64,7 +64,8 @@ export const PUT = authed(
 /** Disconnects the phone number (and the seller's Twilio keys). Settings like greeting and voice are kept. */
 export const DELETE = authed(
   async (_req, { workspace }) => {
-    await saveVoice(workspace.id, { enabled: false, number: null, accountSid: null, authToken: null, provider: "own" });
+    // Agent Connect's parts belong to the disconnected account, so they're forgotten here too.
+    await saveVoice(workspace.id, { enabled: false, number: null, accountSid: null, authToken: null, provider: "own", engine: "relay", agentConnect: null, apiSecret: null });
     return json({ ok: true });
   },
   { ownerOnly: true },

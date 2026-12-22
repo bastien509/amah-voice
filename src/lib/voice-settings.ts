@@ -45,6 +45,14 @@ export interface VoiceSettings {
   paymentLinks: boolean;
   /** Highest total the agent may put on one payment link. */
   maxPaymentAmount: number;
+  /**
+   * How calls reach the agent. "relay": Amah's own Conversation Relay session.
+   * "tac": Twilio Agent Connect, with every call recorded in Conversation Orchestrator and the
+   * customer remembered in Conversation Memory (needs `agentConnect`).
+   */
+  engine: "relay" | "tac";
+  /** Twilio ids made when Agent Connect was turned on (the API key secret is stored encrypted, server-side only). */
+  agentConnect: { apiKeySid: string; storeId: string; configurationId: string } | null;
 }
 
 export const DEFAULT_VOICE: VoiceSettings = {
@@ -63,16 +71,20 @@ export const DEFAULT_VOICE: VoiceSettings = {
   maxCallMinutes: 10,
   paymentLinks: true,
   maxPaymentAmount: 500,
+  engine: "relay",
+  agentConnect: null,
 };
 
 export function voiceSettings(raw: unknown): VoiceSettings {
-  // authTokenEnc is stored next to the settings but must never reach the browser.
+  // authTokenEnc and apiSecretEnc are stored next to the settings but must never reach the browser.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { authTokenEnc, ...r } = (raw && typeof raw === "object" ? raw : {}) as Partial<VoiceSettings> & { authTokenEnc?: string };
+  const { authTokenEnc, apiSecretEnc, ...r } = (raw && typeof raw === "object" ? raw : {}) as Partial<VoiceSettings> & { authTokenEnc?: string; apiSecretEnc?: string };
   const langs = (r.languages ?? DEFAULT_VOICE.languages).filter((l) => VOICE_LANGUAGES.some((v) => v.code === l));
   // Settings saved before sellers could bring their own Twilio used Amah Live's numbers.
   const provider = r.provider ?? (r.number && !r.accountSid ? "amah" : "own");
-  return { ...DEFAULT_VOICE, ...r, provider, languages: langs.length ? langs : ["en-US"] };
+  // Agent Connect runs only once its Twilio parts exist.
+  const engine = r.engine === "tac" && r.agentConnect ? "tac" : "relay";
+  return { ...DEFAULT_VOICE, ...r, provider, engine, languages: langs.length ? langs : ["en-US"] };
 }
 
 export function defaultGreeting(s: VoiceSettings, business: string) {
