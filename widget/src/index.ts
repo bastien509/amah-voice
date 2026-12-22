@@ -325,8 +325,12 @@ const PHONE_ICON = (s: number) =>
   }
 
   let callOpen = false;
-  let callState: "idle" | "sending" | "done" | "error" = "idle";
+  // "code": the visitor proves the number is theirs with the code Twilio Verify sent before we call.
+  let callState: "idle" | "sending" | "code" | "checking" | "done" | "error" = "idle";
   let callMsg = "";
+  let callPhone = "";
+  let callChannel: "sms" | "call" = "sms";
+  let callAtCode = false;
 
   /** Channel card (like WhatsApp's): opens the "Call me" form. */
   function callTeaser() {
@@ -341,30 +345,67 @@ const PHONE_ICON = (s: number) =>
     return b;
   }
 
-  /** Inline card: the visitor types a number and the AI agent calls them. */
+  /** Asks the server; it answers with a code request, a call, or an error the visitor can read. */
+  async function askCall(body: Record<string, string>) {
+    const r = await fetch(`${origin}/api/voice/call-me`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key, clientId, ...body }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { error?: string; verify?: boolean; channel?: "sms" | "call" };
+    if (!r.ok) throw new Error(j.error || "We couldn't call you. Please try again.");
+    return j;
+  }
+
+  /** Inline card: the visitor types a number, confirms it with a code, and the AI agent calls them. */
   function callCard() {
     const box = el("form", "call-card") as HTMLFormElement;
     if (callState === "done") {
       box.innerHTML = `<div class="call-ok">${PHONE_ICON(20)}<div><b>Calling you now…</b><span>Pick up: our assistant is ringing your phone.</span></div></div>`;
       return box;
     }
+    const atCode = callState === "code" || callState === "checking" || (callState === "error" && callAtCode);
     const title = el("b");
-    title.textContent = "Get a call in seconds";
     const sub = el("span");
-    sub.textContent = "Our assistant calls you right away and can help with this page.";
     const row = el("div", "call-row");
     const inp = el("input") as HTMLInputElement;
-    inp.type = "tel";
-    inp.autocomplete = "tel";
-    inp.placeholder = "+1 809 555 0100";
-    inp.setAttribute("aria-label", "Your phone number with country code");
     const btn = el("button") as HTMLButtonElement;
     btn.type = "submit";
-    btn.textContent = callState === "sending" ? "Calling…" : "Call me";
-    btn.disabled = callState === "sending";
+    if (atCode) {
+      title.textContent = "Enter your code";
+      sub.textContent = callChannel === "call" ? `We're calling ${callPhone} with a short code.` : `We texted a code to ${callPhone}. It proves the number is yours.`;
+      inp.type = "text";
+      inp.inputMode = "numeric";
+      inp.autocomplete = "one-time-code";
+      inp.maxLength = 10;
+      inp.placeholder = "123456";
+      inp.setAttribute("aria-label", "The code we sent you");
+      btn.textContent = callState === "checking" ? "Calling…" : "Call me";
+      btn.disabled = callState === "checking";
+    } else {
+      title.textContent = "Get a call in seconds";
+      sub.textContent = "Our assistant calls you right away and can help with this page.";
+      inp.type = "tel";
+      inp.autocomplete = "tel";
+      inp.placeholder = "+1 809 555 0100";
+      inp.value = callPhone;
+      inp.setAttribute("aria-label", "Your phone number with country code");
+      btn.textContent = callState === "sending" ? "Sending…" : "Call me";
+      btn.disabled = callState === "sending";
+    }
     row.append(inp, btn);
     box.append(title, sub, row);
-    if (cfg?.voiceNumber) {
+    if (atCode) {
+      const back = el("button", "call-dial") as HTMLButtonElement;
+      back.type = "button";
+      back.textContent = "Use another number";
+      back.addEventListener("click", () => {
+        callState = "idle";
+        callAtCode = false;
+        render();
+      });
+      box.append(back);
+    } else if (cfg?.voiceNumber) {
       const dial = el("a", "call-dial") as HTMLAnchorElement;
       dial.href = `tel:${cfg.voiceNumber}`;
       dial.textContent = `or call us: ${cfg.voiceNumber}`;
@@ -378,24 +419,41 @@ const PHONE_ICON = (s: number) =>
     }
     box.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      const phone = inp.value.trim();
-      if (phone.replace(/\D/g, "").length < 8) {
+      const value = inp.value.trim();
+      if (atCode) {
+        if (!/^\d{4,10}$/.test(value)) {
+          callState = "error";
+          callMsg = "Enter the code from the text we sent.";
+          return render();
+        }
+        callState = "checking";
+        render();
+        try {
+          await askCall({ phone: callPhone, code: value });
+          callState = "done";
+        } catch (err) {
+          callState = "error";
+          callMsg = err instanceof Error ? err.message : "We couldn't call you.";
+        }
+        return render();
+      }
+      if (value.replace(/\D/g, "").length < 8) {
         callState = "error";
         callMsg = "Please enter your number with its country code.";
         return render();
       }
+      callPhone = value;
       callState = "sending";
       render();
       try {
-        const r = await fetch(`${origin}/api/voice/call-me`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ key, clientId, phone }),
-        });
-        const j = (await r.json().catch(() => ({}))) as { error?: string };
-        if (!r.ok) throw new Error(j.error || "We couldn't call you. Please try again.");
-        callState = "done";
+        const j = await askCall({ phone: value });
+        if (j.verify) {
+          callChannel = j.channel === "call" ? "call" : "sms";
+          callAtCode = true;
+          callState = "code";
+        } else callState = "done";
       } catch (err) {
+        callAtCode = false;
         callState = "error";
         callMsg = err instanceof Error ? err.message : "We couldn't call you.";
       }

@@ -75,6 +75,8 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, a:focus-visib
 .card-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .card-paid { border-color: #A7F3D0; }
 .call-dial { font-size: 12.5px; color: #64748B; margin-top: 6px; text-decoration: underline; }
+button.call-dial { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12.5px; text-align: left; align-self: flex-start; }
+button.call-dial:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 .call-card { display: flex; flex-direction: column; gap: 4px; padding: 14px; background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; color: #0F172A; }
 .call-card b { font-size: 14.5px; font-weight: 650; }
 .call-card > span { font-size: 12.5px; color: #64748B; }
