@@ -63,7 +63,8 @@ export default function Home() {
                 See who&apos;s on your website. <span className="text-primary">Talk to them</span> before they leave.
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-                Amah Live shows every visitor and the page they&apos;re reading, in real time. Greet them at the right moment, answer from your phone, and let an AI agent handle the routine questions — on your website, WhatsApp, Messenger and TikTok.
+                Amah Live shows every visitor and the page they&apos;re reading, in real time. Its AI agent answers your chat, WhatsApp, Messenger and TikTok — and now your phone,
+                powered by Twilio: it picks up 24/7, calls visitors back in seconds, and remembers each caller.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button className="h-11 px-5 text-[15px]" render={<Link href="/signup" />}>
