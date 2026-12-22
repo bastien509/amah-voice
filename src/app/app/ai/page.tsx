@@ -288,7 +288,11 @@ function Playground({ name, disabled }: { name: string; disabled: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs, busy]);
+  // A block body on purpose: newer browsers return a Promise from scrollIntoView, and React would try to call it
+  // as this effect's cleanup when the page is left ("This page couldn't load").
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs, busy]);
 
   async function ask() {
     const q = text.trim();
