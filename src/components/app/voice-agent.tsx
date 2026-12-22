@@ -299,7 +299,10 @@ export function VoiceAgentSection() {
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>
                   &ldquo;Call me&rdquo; button in your website chat
-                  <span className="block text-xs text-muted-foreground">Visitors enter their number and your agent calls them right away, knowing the page they&apos;re on.</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Visitors enter their number and your agent calls them right away, knowing the page they&apos;re on. They confirm the number with a code first
+                    (Twilio Verify), so nobody can make your agent call someone else.
+                  </span>
                 </span>
                 <Switch checked={s.callMe} disabled={!owner} onCheckedChange={(v) => setS({ ...s, callMe: v })} />
               </label>
