@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { SITE_URL } from "@/lib/site";
 import { voiceSettings } from "@/lib/voice-settings";
+import { agentFor } from "@/server/voice/tac";
 import { twiml, xml } from "@/server/voice/twiml";
 import { forbidden, twilioRequest, voicemailTwiml } from "@/server/voice/webhook";
 
@@ -17,6 +18,9 @@ export async function POST(req: Request) {
   const call = await db.call.findUnique({ where: { callSid: p.CallSid }, include: { workspace: true } });
   const ws = call?.workspace ?? null;
   const settings = ws ? voiceSettings(ws.voice) : null;
+  // Agent Connect closes its side of the session; what happens next is still decided here.
+  const agent = ws ? agentFor(ws) : null;
+  if (agent) await agent.then(({ voice }) => voice.handleTwilioProviderCallback(p)).catch((e) => console.warn("[tac] action", e instanceof Error ? e.message : e));
   let handoff: { action?: string; summary?: string } = {};
   try {
     handoff = JSON.parse(p.HandoffData || "{}");

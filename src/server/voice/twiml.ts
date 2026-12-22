@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SITE_URL } from "@/lib/site";
+import type { VoiceTwiMLOptionsConversationRelay } from "twilio-agent-connect";
 import { VOICES, VOICE_LANGUAGES, defaultGreeting, type VoiceSettings } from "@/lib/voice-settings";
 
 /** Escapes text for XML attributes and content. */
@@ -41,12 +42,13 @@ const wsBase = () => SITE_URL.replace(/^http/, "ws");
  * Deepgram speech recognition (automatic language detection when several languages are on),
  * ElevenLabs v4 voice, semantic turn detection, barge-in, backchannel and echo filtering.
  */
-export function relayTwiml(opts: { settings: VoiceSettings; business: string; workspaceId: string; callSid: string; conversationId?: string; visitorId?: string; hints: string[]; greeting?: string }) {
+type RelayOpts = { settings: VoiceSettings; business: string; workspaceId: string; callSid: string; conversationId?: string; visitorId?: string; hints: string[]; greeting?: string };
+
+/** The parts both engines share: voice, greeting, and the signed link to this call's socket. */
+function relayParts(opts: RelayOpts, path: string) {
   const s = opts.settings;
-  const multi = s.languages.length > 1;
-  const voice = VOICES[s.voice].id;
   const greeting = opts.greeting ?? (s.greeting.trim() || defaultGreeting(s, opts.business));
-  const relayUrl = `${wsBase()}/voice/relay?${signRelay({
+  const url = `${wsBase()}${path}?${signRelay({
     w: opts.workspaceId,
     c: opts.callSid,
     ts: String(Date.now()),
@@ -54,6 +56,11 @@ export function relayTwiml(opts: { settings: VoiceSettings; business: string; wo
     ...(opts.conversationId ? { conv: opts.conversationId } : {}),
     ...(opts.visitorId ? { v: opts.visitorId } : {}),
   })}`;
+  return { s, multi: s.languages.length > 1, voice: VOICES[s.voice].id, greeting, url, hints: opts.hints.filter(Boolean).slice(0, 40).join(",") };
+}
+
+export function relayTwiml(opts: RelayOpts) {
+  const { s, multi, voice, greeting, url: relayUrl } = relayParts(opts, "/voice/relay");
   const attrs: Record<string, string> = {
     url: relayUrl,
     welcomeGreeting: greeting,
@@ -80,6 +87,33 @@ export function relayTwiml(opts: { settings: VoiceSettings; business: string; wo
     .map((code) => `<Language code="${code}" ttsProvider="ElevenLabs" voice="${xml(voice)}" transcriptionProvider="Deepgram" speechModel="nova-3-general"/>`)
     .join("");
   return `<Connect action="${xml(`${SITE_URL}/api/voice/action?w=${opts.workspaceId}`)}"><ConversationRelay ${attrText}>${langs}</ConversationRelay></Connect>`;
+}
+
+/**
+ * The same Conversation Relay setup, for Twilio Agent Connect to put in its TwiML (Agent Connect adds the
+ * Conversation Orchestrator conversation the call is recorded in).
+ */
+export function tacTwimlOptions(opts: RelayOpts & { wsPath: string }): VoiceTwiMLOptionsConversationRelay {
+  const { s, multi, voice, greeting, url, hints } = relayParts(opts, opts.wsPath);
+  return {
+    websocketUrl: url,
+    actionUrl: `${SITE_URL}/api/voice/action?w=${opts.workspaceId}`,
+    welcomeGreeting: greeting,
+    welcomeGreetingInterruptible: "speech",
+    ttsProvider: "ElevenLabs",
+    voice,
+    transcriptionProvider: "Deepgram",
+    speechModel: "nova-3-general",
+    interruptible: "any",
+    interruptSensitivity: "medium",
+    ignoreBackchannel: true,
+    dtmfDetection: true,
+    ...(hints ? { hints } : {}),
+    ...(multi ? { ttsLanguage: "multi", transcriptionLanguage: "multi" } : { language: s.languages[0] }),
+    languages: s.languages.map((code) => ({ code, ttsProvider: "ElevenLabs", voice, transcriptionProvider: "Deepgram", speechModel: "nova-3-general" })),
+    // Not typed by Agent Connect yet: passed through as-is.
+    extra: { echoPromptFiltering: "true", ...(multi ? {} : { turnDetection: "true" }) },
+  };
 }
 
 export const languageLabel = (code: string) => VOICE_LANGUAGES.find((l) => code.toLowerCase().startsWith(l.code.slice(0, 2)))?.label ?? code;
