@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // so component caching isn't used.
   cacheComponents: false,
   poweredByHeader: false,
-  serverExternalPackages: ["@prisma/client", "socket.io", "bcryptjs"],
+  serverExternalPackages: ["@prisma/client", "socket.io", "bcryptjs", "twilio-agent-connect"],
   turbopack: {
     rules: {
       "*.css": {
