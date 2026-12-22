@@ -18,7 +18,7 @@ export interface AgentConnectSetup {
   configurationId: string;
 }
 
-async function call<T>(c: TwilioCreds, method: "GET" | "POST" | "DELETE", url: string, body?: unknown): Promise<T> {
+async function call<T>(c: TwilioCreds, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, {
     method,
     headers: {
@@ -43,8 +43,14 @@ async function until<T>(get: () => Promise<T | undefined>, ms: number, step: num
   throw new Error("Twilio took too long to set this up. Please try again.");
 }
 
-/** Twilio allows only letters, digits, "-" and "_" in these names. */
-export const setupName = (workspaceId: string) => `amah-${workspaceId}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+/** Twilio allows only letters, digits, "-" and "_" in these names, and 32 characters for a configuration. */
+export const setupName = (workspaceId: string) => `amah-${workspaceId}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
+
+/**
+ * How Twilio fills Memory, as in Twilio's own Agent Connect memory sample: one conversation per customer
+ * across calls and texts, and Twilio extracts observations and summaries from it when it closes.
+ */
+const MEMORY_SETTINGS = { conversationGroupingType: "GROUP_BY_PROFILE", memoryExtractionEnabled: true } as const;
 
 /** Lists give ids only (or objects, depending on the API): each one is opened to compare its name. */
 async function findByName(c: TwilioCreds, list: string, key: string, one: (id: string) => string, name: string) {
@@ -73,7 +79,7 @@ export async function setupAgentConnect(c: TwilioCreds, o: { workspaceId: string
     const made = await call<{ related?: { configurationId?: string } }>(c, "POST", `${CONVERSATIONS}/Configurations`, {
       displayName: name,
       description,
-      conversationGroupingType: "GROUP_BY_PARTICIPANT_ADDRESSES_AND_CHANNEL_TYPE",
+      ...MEMORY_SETTINGS,
       memoryStoreId: storeId,
       channelSettings: {
         // Text messages to and from the business number are captured too, so the agent remembers them on the phone.
@@ -83,11 +89,21 @@ export async function setupAgentConnect(c: TwilioCreds, o: { workspaceId: string
       statusCallbacks: [{ url: o.webhookUrl, method: "POST" }],
     });
     configurationId = made?.related?.configurationId ?? (await until(findConfiguration, 60_000, 3000));
+  } else {
+    // One made before memory extraction was on is brought up to date; other settings are left as they are.
+    await call(c, "PATCH", `${CONVERSATIONS}/Configurations/${configurationId}`, MEMORY_SETTINGS);
   }
   // It is ready once Twilio can open it.
   await until(() => call<{ id?: string }>(c, "GET", `${CONVERSATIONS}/Configurations/${configurationId}`).then((x) => x?.id, () => undefined), 60_000, 3000);
   return { storeId, configurationId };
 }
+
+/**
+ * Closes a call's conversation when the call ends, so Twilio extracts what to remember right away
+ * and the customer's next call already knows it.
+ */
+export const closeConversation = (c: TwilioCreds, conversationId: string) =>
+  call(c, "PATCH", `https://conversations.twilio.com/v2/Conversations/${conversationId}`, { status: "CLOSED" });
 
 /** An API key for Agent Connect in the business's own account (Agent Connect needs one besides the Auth Token). */
 export async function createApiKey(c: TwilioCreds): Promise<{ sid: string; secret: string }> {

@@ -12,6 +12,8 @@ import { paymentsConnected } from "@/server/payments";
 import { languageLabel } from "./twiml";
 import { finishCall } from "./summary";
 import { tacCalls, type Agent, type TacCall } from "./tac";
+import { closeConversation } from "./conversations";
+import { voiceCreds } from "./creds";
 import type { TACMemoryResponse, VoiceChannel } from "twilio-agent-connect";
 
 type Ws = Workspace & { knowledge: KnowledgeItem[] };
@@ -55,6 +57,8 @@ export class VoiceSession implements TacCall {
   startedAt = Date.now();
   /** What Twilio Conversation Memory knows about this customer (Agent Connect calls only). */
   remembered = "";
+  /** The Conversation Orchestrator conversation this call is recorded in (Agent Connect calls only). */
+  tacConversationId = "";
   private pending: Promise<void> = Promise.resolve();
   private maxTimer?: NodeJS.Timeout;
 
@@ -247,6 +251,7 @@ export class VoiceSession implements TacCall {
    */
   async tacTurn(o: { text: string; memory: TACMemoryResponse | undefined; conversationId: string; signal?: AbortSignal; voice: VoiceChannel }) {
     await this.pending;
+    this.tacConversationId ||= o.conversationId;
     if (!o.text.trim() || this.ending || !this.conversation) return;
     if (o.memory && !this.remembered) {
       this.remembered = o.memory.buildMemoryPrompts().join("\n\n").slice(0, 6000);
@@ -445,6 +450,8 @@ export class VoiceSession implements TacCall {
     clearTimeout(this.maxTimer);
     this.cancelTurn();
     if (this.agent && tacCalls.get(this.callSid) === this) tacCalls.delete(this.callSid);
+    const creds = this.agent && this.tacConversationId && this.workspace ? voiceCreds(this.workspace) : null;
+    if (creds) void closeConversation(creds, this.tacConversationId).catch((e) => console.warn("[tac] close", e instanceof Error ? e.message : e));
     if (!this.conversation) return;
     if (voiceSessions.get(this.conversation.id) === this) voiceSessions.delete(this.conversation.id);
     emitAgents(this.workspace.id, "call:ended", { conversationId: this.conversation.id });
