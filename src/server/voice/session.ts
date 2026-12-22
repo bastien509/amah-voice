@@ -255,7 +255,8 @@ export class VoiceSession implements TacCall {
     if (!o.text.trim() || this.ending || !this.conversation) return;
     if (o.memory && !this.remembered) {
       this.remembered = o.memory.buildMemoryPrompts().join("\n\n").slice(0, 6000);
-      if (this.remembered) void this.note(`🧠 Remembered from earlier calls and messages (Twilio Conversation Memory): ${o.memory.observations.length} facts, ${o.memory.summaries.length} summaries`);
+      const n = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+      if (this.remembered) void this.note(`🧠 Remembered from earlier calls and messages (Twilio Conversation Memory): ${n(o.memory.observations.length, "fact")}, ${n(o.memory.summaries.length, "summary").replace("summarys", "summaries")}`);
     }
     this.cancelTurn();
     await this.save("VISITOR", o.text);
