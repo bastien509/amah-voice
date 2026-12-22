@@ -100,7 +100,7 @@ export async function handleIntelligence(ws: Workspace, conversationId: string) 
   if (i.watch && (i.watch.wantsHuman || i.watch.upset)) liveByConversation.get(conversationId)?.twilioAlert(i.watch.reason || (i.watch.wantsHuman ? "asked for a person" : "sounds upset"));
 
   if (!i.summary && !i.task && !i.outcome) return;
-  const call = await db.call.findUnique({ where: { twilioConversationId: conversationId } });
+  const call = await db.call.findFirst({ where: { twilioConversationId: conversationId, workspaceId: ws.id } });
   if (!call || (call.insights as { written?: boolean } | null)?.written) return;
   await db.call.update({
     where: { id: call.id },
