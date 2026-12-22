@@ -52,7 +52,15 @@ export interface VoiceSettings {
    */
   engine: "relay" | "tac";
   /** Twilio ids made when Agent Connect was turned on (the API key secret is stored encrypted, server-side only). */
-  agentConnect: { apiKeySid: string; storeId: string; configurationId: string } | null;
+  agentConnect: {
+    apiKeySid: string;
+    storeId: string;
+    configurationId: string;
+    /** Twilio Conversation Intelligence, set up with Agent Connect (older setups may not have it). */
+    intelligenceId?: string;
+    outcomeOperatorId?: string;
+    watchOperatorId?: string;
+  } | null;
 }
 
 export const DEFAULT_VOICE: VoiceSettings = {

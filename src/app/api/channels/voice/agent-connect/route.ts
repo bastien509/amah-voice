@@ -6,6 +6,7 @@ import { SITE_URL } from "@/lib/site";
 import { voiceSettings } from "@/lib/voice-settings";
 import { TwilioError } from "@/server/twilio";
 import { createApiKey, setupAgentConnect, TERMS_NOT_ACCEPTED } from "@/server/voice/conversations";
+import { intelligenceUrl } from "@/server/voice/twiml";
 import { agentConnectKey, saveVoice, voiceCreds } from "@/server/voice/creds";
 
 /**
@@ -28,7 +29,7 @@ export const POST = authed(
       if (!c || !s.number) return fail("Connect your Twilio number first.", 409);
       try {
         const key = agentConnectKey(workspace) ?? (await createApiKey(c));
-        const made = await setupAgentConnect(c, { workspaceId: workspace.id, business: workspace.name, number: s.number, webhookUrl: `${SITE_URL}/api/voice/tac/webhook?w=${workspace.id}` });
+        const made = await setupAgentConnect(c, { workspaceId: workspace.id, business: workspace.name, number: s.number, webhookUrl: `${SITE_URL}/api/voice/tac/webhook?w=${workspace.id}`, intelligenceUrl: intelligenceUrl(workspace.id) });
         await saveVoice(workspace.id, { engine: "tac", agentConnect: { apiKeySid: key.sid, ...made }, apiSecret: key.secret });
       } catch (e) {
         if (e instanceof TwilioError && e.code === TERMS_NOT_ACCEPTED)

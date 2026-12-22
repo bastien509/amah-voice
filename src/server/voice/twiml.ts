@@ -20,6 +20,10 @@ export function signRelay(params: Record<string, string>) {
   return q.toString();
 }
 
+/** The secret part of the address Twilio Conversation Intelligence announces results to, per business. */
+export const intelligenceToken = (workspaceId: string) => createHmac("sha256", secret()).update(`intelligence:${workspaceId}`).digest("base64url").slice(0, 32);
+export const intelligenceUrl = (workspaceId: string) => `${SITE_URL}/api/voice/tac/intelligence?w=${workspaceId}&k=${intelligenceToken(workspaceId)}`;
+
 export function verifyRelay(query: URLSearchParams): Record<string, string> | null {
   const sig = query.get("sig") ?? "";
   const q = new URLSearchParams(query);

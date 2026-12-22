@@ -5,6 +5,7 @@ import { SITE_URL } from "../src/lib/site";
 import { voiceSettings } from "../src/lib/voice-settings";
 import { loadSettings } from "../src/server/config";
 import { createApiKey, setupAgentConnect } from "../src/server/voice/conversations";
+import { intelligenceUrl } from "../src/server/voice/twiml";
 import { agentConnectKey, saveVoice, voiceCreds } from "../src/server/voice/creds";
 
 const [id, flag] = process.argv.slice(2);
@@ -21,7 +22,7 @@ if (flag === "--off") {
   const c = voiceCreds(ws);
   if (!c || !s.number) throw new Error("Connect a Twilio number first.");
   const key = agentConnectKey(ws) ?? (await createApiKey(c));
-  const made = await setupAgentConnect(c, { workspaceId: ws.id, business: ws.name, number: s.number, webhookUrl: `${SITE_URL}/api/voice/tac/webhook?w=${ws.id}` });
+  const made = await setupAgentConnect(c, { workspaceId: ws.id, business: ws.name, number: s.number, webhookUrl: `${SITE_URL}/api/voice/tac/webhook?w=${ws.id}`, intelligenceUrl: intelligenceUrl(ws.id) });
   await saveVoice(ws.id, { engine: "tac", agentConnect: { apiKeySid: key.sid, ...made }, apiSecret: key.secret });
 }
 const after = voiceSettings((await db.workspace.findUniqueOrThrow({ where: { id } })).voice);
