@@ -17,7 +17,7 @@ Small businesses lose customers every time the phone rings and nobody answers: t
 - **Answers your business number 24/7** with a natural voice that handles interruptions, and switches automatically between **English, French, Spanish and Portuguese** to match the caller.
 - **Remembers every customer.** Calls run through **Twilio Agent Connect**: each one is kept in the business's **Conversation Orchestrator**, and **Conversation Memory** turns it into facts about the caller. On the next call the agent already knows them. From a real call: *"Yes, you're a teacher in Boston, and you wanted to make short videos for your students."*
 - **Twilio watches every call.** **Conversation Intelligence** listens live and alerts the team the moment a caller wants a person. After the call it writes the summary, says whether the request was resolved, reads the caller's sentiment, and checks that the agent invented nothing (Twilio's Hallucination Detection).
-- **"Call me" from the website.** A visitor taps *Talk to us by phone* in the chat widget, types their number, and the AI agent calls them within seconds — already knowing **which page they are looking at**.
+- **"Call me" from the website.** A visitor taps *Talk to us by phone* in the chat widget, types their number, and the AI agent calls them within seconds — already knowing **which page they are looking at**. Nobody can make the agent call a stranger: **Twilio Lookup** refuses toll-free, premium-rate and other numbers that aren't someone's own phone, and the visitor confirms the number with a **Twilio Verify** code before the call is placed.
 - **Shows things on the caller's screen while talking.** During a "Call me" call, the agent pushes live cards into the visitor's chat window — a plan, a product, a page with a button — and says "I've put it on your screen". Buttons can only open the business's own website.
 - **Closes the sale on the call.** After confirming items and total out loud (prices only from the business knowledge), the agent creates an **invoice with a "Pay now" PayPal link**. The card appears live on the caller's screen and can be sent on WhatsApp. When the customer pays, the card turns **Paid ✓**, the team is notified, and — if the caller is still on the line — **the agent thanks them for the payment in real time**. Money goes straight to the seller's own PayPal account.
 - **Does real work during the call** (Claude tool use): records orders, bookings, quote and callback requests; takes messages; saves the caller's name and email; **sends a WhatsApp recap or link while still on the call**; **transfers the caller to the owner's phone** after whispering a one-sentence summary; leaves a voicemail if nobody picks up.
@@ -50,6 +50,8 @@ Settings: agent name, voice (ElevenLabs), languages, greeting, transfer number, 
 | **Voice REST API** | Outbound "Call me" calls (`Calls.json`) with status callbacks; configuring the seller's number (`IncomingPhoneNumbers`) when they connect it; listing and buying numbers for the managed pool. |
 | **Recordings API** | Voicemails are proxied to the team through an authenticated route (Twilio media stays private). |
 | **Messaging — WhatsApp senders** | WhatsApp recaps sent **during** a call, and WhatsApp conversations in the same inbox (inbound webhook, delivery status callbacks, templates via the Content API outside the 24-hour window). |
+| **Verify** | "Call me" texts the visitor a one-time code (or calls a landline with it) from a Verify service made on first use in the business's own account; only the right code places the call. A confirmed number stays trusted for that visitor for 30 days. |
+| **Lookup** (Line Type Intelligence) | Before any code is sent, "Call me" refuses toll-free, premium-rate, shared-cost, switchboard, pager and voicemail-only numbers. |
 | **Webhook security** | Every Twilio request is verified with `X-Twilio-Signature` using **the right account's Auth Token** (each seller's own account, or the platform's). The Conversation Relay WebSocket only accepts **HMAC-signed, 10-minute links** generated for that call, with or without Agent Connect. Orchestrator webhooks are also checked against their body hash. Intelligence results are never taken from a webhook: it only rings a per-business secret address, and Amah reads the results from Twilio's API with the business's own keys. |
 
 One call, through Twilio:
@@ -78,6 +80,15 @@ Four real calls to the Petiht number on December 22, 2026, through Twilio Agent 
 | 4 | "This is really frustrating… I want to talk to a real person right now." | **During the call**, Twilio's live alert reached the inbox; the agent offered an urgent callback. After: **Handed to a person** · Negative · No invented facts · outcome *callback*. |
 
 After the four calls, Twilio Memory held 9 facts and 5 summaries about this caller. Twilio ids: memory store `mem_store_01madsvtf0fhqr4y61kavhf686`, conversation configuration `conv_configuration_01madsvy2vfs9v316mxzf0yw6p`, intelligence configuration `intelligence_configuration_01madvj6ezfbkbw0hx122t9t6y`.
+
+**"Call me", on petiht.com's live chat widget** (December 22, 2026):
+
+| The visitor typed | What happened |
+|---|---|
+| +1 800 273 8255 (a hotline) | Refused before any code: *"We can't call toll-free numbers. Please enter your own mobile or home number."* Twilio Lookup reported `tollFree`. |
+| Another Twilio number | Twilio Verify texted a code; the widget asked for it. |
+| A wrong code | Refused: *"That code isn't right, or it has expired."* No call was placed (Twilio's call log). |
+| A real mobile, then the code it received | The inbox: *"Visitor asked to be called on … and confirmed the number with a Twilio Verify code. Calling now…"* The agent's call was connected 13 seconds later. |
 
 ## Architecture
 
@@ -122,6 +133,7 @@ flowchart LR
 | `src/server/voice/twiml.ts` | Builds the `<ConversationRelay>` setup (languages, voices, STT, turn detection) for both engines and signs the WebSocket link |
 | `src/server/voice/relay.ts` | Accepts Conversation Relay WebSocket upgrades on `/voice/relay` (signature-checked) |
 | `src/server/voice/session.ts` | The live call: setup, streaming Claude replies (through Agent Connect or directly), barge-in, language, memory, live alerts, live inbox updates, human interjection |
+| `src/server/voice/callme.ts`, `src/app/api/voice/call-me` | "Call me": Twilio Lookup, then a Twilio Verify code, then the call |
 | `src/server/voice/tools.ts` | The agent's actions during a call (on-screen cards, payment links, orders, messages, WhatsApp, transfer, hang up) |
 | `src/server/payments.ts`, `src/app/pay/[id]`, `src/app/api/pay/*` | Payment links: invoice page, PayPal Orders v2 checkout and capture (amount verified), live "Paid" updates |
 | `src/server/voice/summary.ts` | After-call summary, outcome and usage |
@@ -154,7 +166,8 @@ Production: `Dockerfile` + `deploy/` (Docker, nginx with WebSocket upgrades, Let
 
 ```bash
 npm test          # unit tests: signed relay links, TwiML (Agent Connect's rendered by Twilio's own SDK), voice settings, tool gating,
-                  # Memory/Orchestrator/Intelligence setup, reading Intelligence results, Twilio signatures, encryption
+                  # Memory/Orchestrator/Intelligence setup, reading Intelligence results, Call me's Lookup and Verify rules,
+                  # Twilio signatures, encryption
 npm run test:e2e  # end-to-end against a running server (forged webhooks rejected, unsigned relay refused, plans, widget, inbox…)
 npm run typecheck
 ```
